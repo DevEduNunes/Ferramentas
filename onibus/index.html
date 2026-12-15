@@ -671,7 +671,7 @@ input:focus-visible,select:focus-visible{outline:none;border-color:var(--accent)
 button{font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line2);background:transparent;padding:10px 15px;cursor:pointer;transition:border-color .25s,background .25s}
 button:hover{border-color:var(--accent);background:var(--panel3)}
 .blue{background:var(--accent);border-color:var(--accent);color:#fff}.blue:hover{background:var(--accent-soft)}
-.green{color:var(--accent-soft)}
+.green{color:var(--accent-soft)}.gps[aria-pressed=true]{border-color:#3b82f6;background:var(--panel3)}.gpsmsg{display:block;margin-top:8px}.gpsmsg:empty{display:none}
 #tabs{margin:34px 0 16px;flex-wrap:wrap}
 .box,.c{background:var(--panel);border:1px solid var(--line)}.box{padding:22px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-start}
@@ -695,7 +695,7 @@ label{color:var(--muted);font-size:13.5px}small{color:var(--muted)}
 <p class="sub">Linhas e horários da Urban por endereço e planejador de rota com hora de sair e de chegar. Site não oficial: o que você digita não é enviado a lugar nenhum.</p>
 <nav id="tabs" class="seg"><button data-t="end" aria-selected="true">Buscar</button><button data-t="rota">Rota</button><button data-t="lin">Linhas</button><button data-t="fav">★ Favoritos</button></nav>
 <div class="box">
- <div id="ebox"><div class="row"><input id="q" autocomplete="off" placeholder="Endereço (ex.: Rua 7 de Setembro)" aria-label="Endereço"><button class="blue" id="go">Buscar</button><button class="green" id="pm">Procurar no mapa</button></div>
+ <div id="ebox"><div class="row"><input id="q" autocomplete="off" placeholder="Endereço (ex.: Rua 7 de Setembro)" aria-label="Endereço"><button class="blue" id="go">Buscar</button><button class="green" id="pm">Procurar no mapa</button><button class="gps" id="gps1" aria-pressed="false">📍 Minha localização</button></div><small class="gpsmsg" role="status"></small>
  <div id="sug"></div><div class="row" style="margin-top:10px"><label for="ra">Andar até</label><select id="ra"><option value="150">150 m</option><option value="300" selected>300 m</option><option value="500">500 m</option></select><a id="gm" target="_blank" rel="noopener" hidden>Ver este local no Google Maps</a></div></div>
  <div id="pbox" hidden>
   <div class="row"><input id="pa" autocomplete="off" placeholder="De onde você sai?" aria-label="Origem"></div><div id="sa" class="sg"></div>
@@ -703,14 +703,14 @@ label{color:var(--muted);font-size:13.5px}small{color:var(--muted)}
   <div class="row" style="margin-top:10px"><select id="pmodo" aria-label="Sair ou chegar"><option value="s">Sair às</option><option value="c">Chegar até</option></select><input id="pt" type="time" style="flex:0 0 auto"><select id="pd" aria-label="Dia"><option value="0">Dia útil</option><option value="1">Sábado</option><option value="2">Domingo/feriado</option></select><label for="pw">Andar até</label><select id="pw"><option value="300">300 m</option><option value="500" selected>500 m</option><option value="800">800 m</option></select></div>
   <div class="row" style="margin-top:10px"><select id="pstop" aria-label="Partir de um ponto de ônibus"></select><button id="padd">➕ Salvar ponto</button></div><small id="pinfo"></small>
   <div class="row" style="margin-top:10px"><label><input type="checkbox" id="pterm" checked style="flex:0 0 auto;margin-right:6px">Baldear só dentro do Terminal (para não pagar outra passagem)</label></div>
-  <div class="row" style="margin-top:10px"><button class="blue" id="pgo">Planejar rota</button><button class="green" id="pmap">Marcar no mapa</button><button id="psw">⇅ Inverter</button></div>
+  <div class="row" style="margin-top:10px"><button class="blue" id="pgo">Planejar rota</button><button class="green" id="pmap">Marcar no mapa</button><button id="psw">⇅ Inverter</button><button class="gps" id="gps2" aria-pressed="false">📍 Sair de onde estou</button></div><small class="gpsmsg" role="status"></small>
   <small>Para marcar no mapa, toque primeiro no campo origem ou destino.</small>
  </div>
  <div id="lbox" hidden><div class="row"><input id="ql" placeholder="Nº ou nome da linha (ex.: 3002)" aria-label="Linha"></div></div>
 </div>
 <div id="map" hidden></div>
 <div id="res" aria-live="polite"></div>
-<footer>Sem cadastro e sem upload: o que você digita não é enviado a nenhum servidor. Favoritos e pontos salvos ficam só neste navegador. Este site não tem vínculo com a Urban.<br><br>Itinerários e horários do <a href="https://urban.etc.br/itinerarios">site da Urban</a>, copiados em 14/12/2026. A tabela mostra horários de saída. A passagem no seu ponto é uma <b>estimativa</b> por distância (18 a 28 km/h), sem considerar trânsito nem paradas: chegue antes. Saídas marcadas com B ou J ficam fora da estimativa. Mapa e busca de ruas: © colaboradores do OpenStreetMap. Pontos em verde: lista incompleta (44).</footer>
+<footer>Sem cadastro e sem upload: o que você digita não é enviado a nenhum servidor. Favoritos e pontos salvos ficam só neste navegador. A localização do GPS, se você ligar, é usada só no seu aparelho. Este site não tem vínculo com a Urban.<br><br>Itinerários e horários do <a href="https://urban.etc.br/itinerarios">site da Urban</a>, copiados em 14/12/2026. A tabela mostra horários de saída. A passagem no seu ponto é uma <b>estimativa</b> por distância (18 a 28 km/h), sem considerar trânsito nem paradas: chegue antes. Saídas marcadas com B ou J ficam fora da estimativa. Mapa e busca de ruas: © colaboradores do OpenStreetMap. Pontos em verde: lista incompleta (44).</footer>
 </div>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -879,6 +879,21 @@ $('pgo').onclick=()=>{for(const k of 'ab')if(!P[k]){const m=sugP(k);if(m.length)
 $('pstop').onchange=e=>{if(!e.target.value)return;const [a,o]=e.target.value.split(',').map(Number);usar('a',pontos().find(p=>p[0]===a&&p[1]===o));e.target.value=''};
 $('padd').onclick=()=>{novo=true;campo='a';showMap();draw();$('pinfo').textContent='Toque no mapa onde fica o ponto.';$('map').scrollIntoView({behavior:'smooth'})};
 $('pmodo').onchange=$('pterm').onchange=()=>{if(P.a&&P.b&&rotas)planejar()};
+let gpsId=null,gpsL=null,gpsAcc=0,gpsAlvo='';
+const gpsMsg=t=>document.querySelectorAll('.gpsmsg').forEach(e=>e.textContent=t);
+function gpsOff(msg=''){if(gpsId!==null)navigator.geolocation.clearWatch(gpsId);gpsId=null;if(gpsL){gpsL.remove();gpsL=null}document.querySelectorAll('.gps').forEach(b=>b.setAttribute('aria-pressed','false'));gpsMsg(msg)}
+function gpsPos({coords:c}){const at=[c.latitude,c.longitude],p=[Math.round(c.latitude*1e5),Math.round(c.longitude*1e5)],m=Math.max(1,Math.round(c.accuracy));
+ if(metros(p[0],p[1],-1632680,-4895300)>40000){gpsOff('Você parece estar fora de Anápolis: este mapa só cobre a cidade.');return}
+ const primeira=!gpsAcc;showMap();if(!gpsL)gpsL=L.layerGroup().addTo(map);gpsL.clearLayers();
+ L.circle(at,{radius:m,color:'#3b82f6',weight:1,fillOpacity:.12,interactive:false}).addTo(gpsL);L.circleMarker(at,{radius:8,color:'#fff',weight:3,fillColor:'#3b82f6',fillOpacity:1,interactive:false}).addTo(gpsL);
+ gpsMsg('Você está aqui, com precisão de cerca de '+m+' m.'+(m>100?' Sinal fraco: ligue o GPS do celular ou vá para um local aberto.':''));
+ if(primeira||m<gpsAcc/2){gpsAcc=m;if(gpsAlvo==='rota'){setP('a','Minha localização',p)}else{$('q').value='Minha localização';$('sug').replaceChildren();pick(p)}map.setView(at,16,{animate:false})}
+ if(primeira)$('map').scrollIntoView({behavior:'smooth'})}
+function gpsErro(e){if(e.code===1)gpsOff('Localização bloqueada. Permita o acesso no cadeado ao lado do endereço do site.');else if(!gpsAcc)gpsOff('Não consegui obter sua localização. Confira se o GPS está ligado.')}
+function gpsLiga(alvo){const on=gpsId!==null;gpsOff();if(on)return;if(!navigator.geolocation){gpsMsg('Este navegador não oferece localização.');return}
+ gpsAcc=0;gpsAlvo=alvo;gpsMsg('Procurando sua localização…');document.querySelectorAll('.gps').forEach(b=>b.setAttribute('aria-pressed','true'));
+ gpsId=navigator.geolocation.watchPosition(gpsPos,gpsErro,{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+$('gps1').onclick=()=>gpsLiga('end');$('gps2').onclick=()=>gpsLiga('rota');
 $('pmap').onclick=()=>{showMap();draw();$('map').scrollIntoView({behavior:'smooth'})};
 $('psw').onclick=()=>{[P.a,P.b]=[P.b,P.a];[$('pa').value,$('pb').value]=[$('pb').value,$('pa').value];rotas=plano=null;render();draw()};
 {const n=now();$('pt').value=String(Math.floor(n.m/60)).padStart(2,'0')+':'+String(n.m%60).padStart(2,'0');$('pd').value=n.d}
