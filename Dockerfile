@@ -6,6 +6,7 @@ COPY curriculo /usr/share/nginx/html/curriculo
 COPY dax /usr/share/nginx/html/dax
 COPY excel /usr/share/nginx/html/excel
 COPY fabric /usr/share/nginx/html/fabric
+COPY onibus /usr/share/nginx/html/onibus
 COPY pdf /usr/share/nginx/html/pdf
 COPY powerquery /usr/share/nginx/html/powerquery
 COPY pyspark /usr/share/nginx/html/pyspark
