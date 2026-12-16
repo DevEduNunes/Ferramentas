@@ -3,28 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Remover proteção de aba do Excel</title>
+<script>try{var t=localStorage.getItem('ferramentas-tema');document.documentElement.dataset.theme=(t==='light'?'light':'dark')}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<meta name="theme-color" content="#030305">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Remover proteção de aba do Excel · Ferramentas</title>
+<meta name="description" content="Remove a proteção de aba de planilhas Excel, sem senha. Tudo no navegador, sem enviar nada a servidor.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tema.css?v=3">
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #030305; color: #e8e8ee; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-  main { width: min(640px, 100%); }
-  h1 { font-size: 28px; margin: 0 0 8px; font-weight: 600; }
-  .sub { color: #9a9aab; margin: 0 0 24px; line-height: 1.5; }
-  .drop { border: 1px dashed #5b5b70; border-radius: 12px; padding: 48px 24px; text-align: center; cursor: pointer; color: #b8b8c8; transition: border-color .2s, background .2s; }
-  .drop:hover, .drop.on { border-color: #8a5bd8; background: rgba(138,91,216,.08); }
-  .opt { display: flex; gap: 10px; align-items: center; margin: 18px 0 0; color: #b8b8c8; font-size: 14px; }
+  .drop { border: 1px dashed var(--line3); padding: 48px 24px; text-align: center; cursor: pointer; color: var(--muted); transition: border-color .3s, background .3s; }
+  .drop:hover, .drop.on { border-color: var(--accent); background: var(--panel3); }
+  .opt { display: flex; gap: 10px; align-items: center; margin: 18px 0 0; color: var(--muted); font-size: 14.5px; }
   #out { margin-top: 22px; min-height: 24px; }
   #out p { line-height: 1.5; }
-  .warn { color: #f0a25c; }
-  .btn { display: inline-block; margin-top: 8px; padding: 12px 18px; border-radius: 8px; background: #8a5bd8; color: #fff; text-decoration: none; font-weight: 600; }
-  .aviso { margin-top: 28px; font-size: 13px; color: #7d7d90; line-height: 1.5; border-left: 3px solid #8a5bd8; padding-left: 12px; }
+  .warn { color: var(--warn); }
+  .btn { display: inline-block; margin-top: 8px; text-decoration: none; }
+  .aviso { margin-top: 28px; font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; line-height: 1.5; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Remover proteção de aba do Excel</h1>
-  <p class="sub">Remove a proteção "Proteger Planilha" (a senha da aba). O processamento acontece no seu navegador: o arquivo não é enviado a nenhum servidor.</p>
+<div class="wrap">
+<header class="topbar"><a class="logo" href="../">Ferramentas<i>.</i></a><nav style="display:flex;gap:26px;flex-wrap:wrap"><a href="../pdf/">PDF</a><a href="../excel-hub/">Excel</a><a href="../dax/">DAX</a><a href="../sql/">SQL</a><a href="../powerquery/">Power Query</a><a href="../pyspark/">PySpark</a><a href="../fabric/">Fabric</a><a href="../curriculo/">Currículo</a><a href="../onibus/">Ônibus</a><a href="https://eduardonunes.dev">eduardonunes.dev ↗</a><button class="theme-btn" id="themeBtn" type="button">☀ Modo claro</button></nav></header>
+<div class="kicker"><span class="count">Excel</span><span class="bar"></span><span class="label">Planilhas</span></div>
+<h1>Remover proteção de <em>aba</em></h1>
+<p class="sub">Remove a proteção "Proteger Planilha" (a senha da aba). O processamento acontece no seu navegador: o arquivo não é enviado a nenhum servidor.</p>
 
   <div id="drop" class="drop">Arraste o arquivo .xlsx ou .xlsm para cá, ou clique para escolher</div>
   <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
@@ -34,7 +36,9 @@
   <div id="out"></div>
 
   <p class="aviso">Use apenas em arquivos seus ou para os quais você tem autorização para editar. A ferramenta não descobre nem recupera a senha: ela retira a proteção do arquivo. Não funciona em arquivos protegidos por senha de abertura (criptografados) nem em arquivos .xls antigos.</p>
-</main>
+<p style="margin-top:28px"><a class="tl" href="../excel-hub/">← Voltar às ferramentas do Excel</a></p>
+</div>
+<script>(function(){var b=document.getElementById('themeBtn');if(!b)return;var r=document.documentElement;function lab(){var l=r.dataset.theme==='light';b.textContent=l?'☾ Modo escuro':'☀ Modo claro';b.setAttribute('aria-label',l?'Mudar para o modo escuro':'Mudar para o modo claro');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=l?'#f7f6fa':'#030305'}b.addEventListener('click',function(){var n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;try{localStorage.setItem('ferramentas-tema',n)}catch(e){}lab()});lab()})();</script>
 
 <script>
 (function () {
@@ -279,7 +283,7 @@
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = outName;
-      a.className = 'btn';
+      a.className = 'btn primary';
       a.textContent = 'Baixar ' + outName;
       out.append(p, a);
     } catch (err) {

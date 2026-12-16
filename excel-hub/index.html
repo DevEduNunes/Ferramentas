@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem('ferramentas-tema');document.documentElement.dataset.theme=(t==='light'?'light':'dark')}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#030305">
+<!-- Nenhuma requisição de rede é permitida além dos arquivos do próprio site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Ferramentas do Excel · Ferramentas</title>
+<meta name="description" content="Fórmulas do Excel e remoção de proteção de aba de planilha. Tudo no navegador, sem enviar nada a servidor.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tema.css?v=3">
+<style>
+  .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:40px}
+  .opt{display:flex;flex-direction:column;gap:14px;padding:30px;border:1px solid var(--line);background:var(--panel);text-decoration:none;transition:border-color .3s,background .3s}
+  .opt:hover,.opt:focus-visible{border-color:var(--accent);background:var(--panel3)}
+  .opt .n{font-size:12px;font-weight:500;letter-spacing:.14em;color:var(--dim)}
+  .opt h2{font-size:26px}
+  .opt p{color:var(--muted);font-size:15.5px;max-width:30em}
+  .opt .go{margin-top:auto;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--text)}
+  .opt .go::after{content:"\2192";margin-left:8px;color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="topbar"><a class="logo" href="../">Ferramentas<i>.</i></a><nav style="display:flex;gap:26px;flex-wrap:wrap"><a href="../pdf/">PDF</a><a href="../excel-hub/">Excel</a><a href="../dax/">DAX</a><a href="../sql/">SQL</a><a href="../powerquery/">Power Query</a><a href="../pyspark/">PySpark</a><a href="../fabric/">Fabric</a><a href="../curriculo/">Currículo</a><a href="../onibus/">Ônibus</a><a href="https://eduardonunes.dev">eduardonunes.dev ↗</a><button class="theme-btn" id="themeBtn" type="button">☀ Modo claro</button></nav></header>
+
+<div class="kicker"><span class="count">Excel</span><span class="bar"></span><span class="label">Planilhas</span></div>
+<h1>Ferramentas para <em>Excel</em></h1>
+<p class="sub">Escolha o que você precisa. Tudo roda no seu navegador: nada do que você digita ou envia é levado a lugar nenhum.</p>
+
+<section class="opts">
+  <a class="opt" href="../excel/">
+    <span class="n">A</span>
+    <h2>Fórmulas do Excel</h2>
+    <p>Receitas para preencher, catálogo de funções e um tradutor de fórmulas entre português e inglês.</p>
+    <span class="go">Abrir</span>
+  </a>
+  <a class="opt" href="../excel-remover-protecao/">
+    <span class="n">B</span>
+    <h2>Remover proteção de aba</h2>
+    <p>Tire a proteção "Proteger Planilha" de um arquivo seu, sem precisar da senha. O arquivo não é enviado a nenhum servidor.</p>
+    <span class="go">Abrir</span>
+  </a>
+</section>
+</div>
+
+<script>(function(){var b=document.getElementById('themeBtn');if(!b)return;var r=document.documentElement;function lab(){var l=r.dataset.theme==='light';b.textContent=l?'☾ Modo escuro':'☀ Modo claro';b.setAttribute('aria-label',l?'Mudar para o modo escuro':'Mudar para o modo claro');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=l?'#f7f6fa':'#030305'}b.addEventListener('click',function(){var n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;try{localStorage.setItem('ferramentas-tema',n)}catch(e){}lab()});lab()})();</script>
+</body>
+</html>
