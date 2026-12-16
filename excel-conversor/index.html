@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem('ferramentas-tema');document.documentElement.dataset.theme=(t==='light'?'light':'dark')}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#030305">
+<!-- Nenhuma requisição de rede é permitida além dos arquivos do próprio site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Conversor de formato de planilha · Ferramentas</title>
+<meta name="description" content="Converte planilhas entre .xlsb, .xlsx, .xlsm e .csv. Tudo no navegador, sem enviar nada a servidor.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tema.css?v=3">
+<style>
+  [hidden] { display: none !important; }
+  .drop { border: 1px dashed var(--line3); padding: 48px 24px; text-align: center; cursor: pointer; color: var(--muted); transition: border-color .3s, background .3s; }
+  .drop:hover, .drop.on { border-color: var(--accent); background: var(--panel3); }
+  .fname { margin-top: 16px; color: var(--text); font-size: 15px; word-break: break-all; }
+  .field { display: grid; gap: 8px; margin-top: 18px; color: var(--muted); font-size: 14.5px; }
+  .field select { background: var(--panel); color: var(--text); border: 1px solid var(--line3); padding: 10px 12px; font: inherit; }
+  .opt { display: flex; gap: 10px; align-items: center; margin: 18px 0 0; color: var(--muted); font-size: 14.5px; }
+  #go { margin-top: 22px; font: inherit; cursor: pointer; }
+  #out { margin-top: 22px; min-height: 24px; }
+  #out p { line-height: 1.5; }
+  .warn { color: var(--warn); }
+  .btn { display: inline-block; margin-top: 8px; text-decoration: none; }
+  .aviso { margin-top: 22px; font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="topbar"><a class="logo" href="../">Ferramentas<i>.</i></a><nav style="display:flex;gap:26px;flex-wrap:wrap"><a href="../pdf/">PDF</a><a href="../excel-hub/">Excel</a><a href="../dax/">DAX</a><a href="../sql/">SQL</a><a href="../powerquery/">Power Query</a><a href="../pyspark/">PySpark</a><a href="../fabric/">Fabric</a><a href="../curriculo/">Currículo</a><a href="../onibus/">Ônibus</a><a href="https://eduardonunes.dev">eduardonunes.dev ↗</a><button class="theme-btn" id="themeBtn" type="button">☀ Modo claro</button></nav></header>
+<div class="kicker"><span class="count">Excel</span><span class="bar"></span><span class="label">Planilhas</span></div>
+<h1>Conversor de <em>formato</em></h1>
+<p class="sub">Converta sua planilha entre .xlsb, .xlsx, .xlsm e .csv. O processamento acontece no seu navegador: o arquivo não é enviado a nenhum servidor.</p>
+
+<div id="drop" class="drop">Arraste a planilha (.xlsb, .xlsx, .xlsm ou .csv) para cá, ou clique para escolher</div>
+<input type="file" id="file" accept=".xlsb,.xlsx,.xlsm,.csv" hidden>
+<p id="fname" class="fname"></p>
+
+<div id="opts" hidden>
+  <label class="field">Converter para
+    <select id="target"></select>
+  </label>
+  <label class="field" id="f-sheet">Aba
+    <select id="sheet"></select>
+  </label>
+  <label class="field" id="f-delim">Separador do CSV
+    <select id="delim">
+      <option value=";">Ponto e vírgula (;), padrão do Excel em português</option>
+      <option value=",">Vírgula (,)</option>
+      <option value="tab">Tabulação</option>
+    </select>
+  </label>
+  <label class="opt" id="f-num"><input type="checkbox" id="num" checked> Converter textos que são números em números (desmarque para manter tudo como texto)</label>
+  <button id="go" class="btn primary" type="button">Converter</button>
+  <p id="notes" class="aviso"></p>
+</div>
+
+<div id="out"></div>
+
+<p class="aviso">Sempre confira a planilha convertida antes de substituir o original. Mantenha uma cópia do arquivo original.</p>
+<p style="margin-top:28px"><a class="tl" href="../excel-hub/">← Voltar às ferramentas do Excel</a></p>
+</div>
+<script>(function(){var b=document.getElementById('themeBtn');if(!b)return;var r=document.documentElement;function lab(){var l=r.dataset.theme==='light';b.textContent=l?'☾ Modo escuro':'☀ Modo claro';b.setAttribute('aria-label',l?'Mudar para o modo escuro':'Mudar para o modo claro');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=l?'#f7f6fa':'#030305'}b.addEventListener('click',function(){var n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;try{localStorage.setItem('ferramentas-tema',n)}catch(e){}lab()});lab()})();</script>
+
+<script>
+(function () {
+  const te = new TextEncoder();
+  const td = new TextDecoder('utf-8');
+  const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  // ---------- CRC32 ----------
+  const CRC_TABLE = (function () {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // ---------- deflate (API nativa do navegador) ----------
+  async function inflateRaw(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function deflateRaw(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  // ---------- ZIP: leitura ----------
+  function readZip(buf) {
+    const dv = new DataView(buf);
+    let eocd = -1;
+    const minPos = Math.max(0, buf.byteLength - 22 - 65557);
+    for (let i = buf.byteLength - 22; i >= minPos; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('Arquivo inválido: não é uma planilha compactada (ZIP não encontrado).');
+    const count = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    if (count === 0xFFFF || cdOffset === 0xFFFFFFFF) throw new Error('Formato ZIP64 não é suportado.');
+    const entries = [];
+    let p = cdOffset;
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Diretório do arquivo corrompido.');
+      const flags = dv.getUint16(p + 8, true);
+      const method = dv.getUint16(p + 10, true);
+      const crc = dv.getUint32(p + 16, true);
+      const csize = dv.getUint32(p + 20, true);
+      const usize = dv.getUint32(p + 24, true);
+      const nlen = dv.getUint16(p + 28, true);
+      const elen = dv.getUint16(p + 30, true);
+      const clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = td.decode(new Uint8Array(buf, p + 46, nlen));
+      if (flags & 1) throw new Error('Este arquivo está criptografado (senha de abertura). Não é possível converter.');
+      entries.push({ name, method, crc, csize, usize, lho });
+      p += 46 + nlen + elen + clen;
+    }
+    return entries;
+  }
+
+  function entryData(buf, e) {
+    const dv = new DataView(buf);
+    const nlen = dv.getUint16(e.lho + 26, true);
+    const elen = dv.getUint16(e.lho + 28, true);
+    return new Uint8Array(buf, e.lho + 30 + nlen + elen, e.csize);
+  }
+
+  async function entryBytes(buf, e) {
+    if (e.method !== 0 && e.method !== 8) throw new Error('Método de compressão não suportado: ' + e.method);
+    const raw = entryData(buf, e);
+    return e.method === 8 ? inflateRaw(raw) : raw;
+  }
+
+  // ---------- ZIP: escrita ----------
+  function buildZipFromParts(parts) {
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const p of parts) {
+      const nameB = te.encode(p.name);
+      const lh = new Uint8Array(30 + nameB.length);
+      const v = new DataView(lh.buffer);
+      v.setUint32(0, 0x04034b50, true);
+      v.setUint16(4, 20, true);
+      v.setUint16(6, 0x0800, true);
+      v.setUint16(8, p.method, true);
+      v.setUint16(10, 0, true);
+      v.setUint16(12, 0x21, true);
+      v.setUint32(14, p.crc, true);
+      v.setUint32(18, p.csize, true);
+      v.setUint32(22, p.usize, true);
+      v.setUint16(26, nameB.length, true);
+      v.setUint16(28, 0, true);
+      lh.set(nameB, 30);
+
+      const ch = new Uint8Array(46 + nameB.length);
+      const c = new DataView(ch.buffer);
+      c.setUint32(0, 0x02014b50, true);
+      c.setUint16(4, 20, true);
+      c.setUint16(6, 20, true);
+      c.setUint16(8, 0x0800, true);
+      c.setUint16(10, p.method, true);
+      c.setUint16(12, 0, true);
+      c.setUint16(14, 0x21, true);
+      c.setUint32(16, p.crc, true);
+      c.setUint32(20, p.csize, true);
+      c.setUint32(24, p.usize, true);
+      c.setUint16(28, nameB.length, true);
+      c.setUint32(42, offset, true);
+      ch.set(nameB, 46);
+
+      locals.push(lh, p.data);
+      centrals.push(ch);
+      offset += lh.length + p.data.length;
+    }
+    const cdSize = centrals.reduce((s, x) => s + x.length, 0);
+    if (parts.length > 0xFFFF || offset > 0xFFFFFFFF) throw new Error('Arquivo grande demais para gerar.');
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, parts.length, true);
+    ev.setUint16(10, parts.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    return [...locals, ...centrals, eocd];
+  }
+
+  // files: [{name, bytes}] -> Blob de ZIP com deflate
+  async function makeZip(files, mime) {
+    const parts = [];
+    for (const f of files) {
+      const data = await deflateRaw(f.bytes);
+      parts.push({ name: f.name, method: 8, data, crc: crc32(f.bytes), usize: f.bytes.length, csize: data.length });
+    }
+    return new Blob(buildZipFromParts(parts), { type: mime || 'application/zip' });
+  }
+
+  // ---------- XML helpers ----------
+  function parseXml(xml) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('Um dos arquivos internos da planilha está com XML inválido.');
+    return doc;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function xmlText(s) {
+    return esc(s.slice(0, 32767)).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+  }
+  function normPath(p) {
+    const out = [];
+    for (const seg of p.split('/')) {
+      if (seg === '' || seg === '.') continue;
+      if (seg === '..') out.pop(); else out.push(seg);
+    }
+    return out.join('/');
+  }
+  // Relationships: id -> caminho dentro do ZIP
+  function parseRels(xml, base) {
+    const map = {};
+    if (!xml) return map;
+    const doc = parseXml(xml);
+    for (const r of doc.getElementsByTagNameNS('*', 'Relationship')) {
+      const id = r.getAttribute('Id');
+      let t = r.getAttribute('Target') || '';
+      if (!id || !t) continue;
+      t = t.charAt(0) === '/' ? normPath(t) : normPath(base + t);
+      map[id] = t;
+    }
+    return map;
+  }
+  function refPos(ref) {
+    const m = /^([A-Za-z]+)(\d+)$/.exec(ref);
+    if (!m) return null;
+    let c = 0;
+    for (const ch of m[1].toUpperCase()) c = c * 26 + (ch.charCodeAt(0) - 64);
+    return { c: c - 1, r: parseInt(m[2], 10) - 1 };
+  }
+  function colName(c) {
+    let s = '';
+    c++;
+    while (c > 0) {
+      const m = (c - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      c = Math.floor((c - 1) / 26);
+    }
+    return s;
+  }
+  function setCell(grid, row, col, val) {
+    if (!grid[row]) grid[row] = [];
+    grid[row][col] = val;
+  }
+  function firstChild(el, name) {
+    for (const ch of el.children) if (ch.localName === name) return ch;
+    return null;
+  }
+  function allText(el) {
+    return Array.from(el.getElementsByTagNameNS('*', 't')).map(x => x.textContent).join('');
+  }
+
+  // ---------- leitura de .xlsx / .xlsm ----------
+  function parseSst(xml) {
+    const list = [];
+    if (!xml) return list;
+    const doc = parseXml(xml);
+    for (const si of doc.getElementsByTagNameNS('*', 'si')) {
+      const parts = Array.from(si.getElementsByTagNameNS('*', 't'))
+        .filter(t => !t.parentNode || t.parentNode.localName !== 'rPh')
+        .map(t => t.textContent);
+      list.push(parts.join(''));
+    }
+    return list;
+  }
+
+  function parseSheetXlsx(xml, sst) {
+    const grid = [];
+    const doc = parseXml(xml);
+    for (const c of doc.getElementsByTagNameNS('*', 'c')) {
+      const pos = refPos(c.getAttribute('r') || '');
+      if (!pos) continue;
+      const t = c.getAttribute('t') || 'n';
+      const vEl = firstChild(c, 'v');
+      const v = vEl ? vEl.textContent : null;
+      let val;
+      if (t === 's') val = v !== null ? sst[parseInt(v, 10)] : undefined;
+      else if (t === 'inlineStr') { const is = firstChild(c, 'is'); val = is ? allText(is) : undefined; }
+      else if (t === 'str') val = v !== null ? v : undefined;
+      else if (t === 'b') val = v !== null ? v === '1' : undefined;
+      else if (t === 'e') val = v !== null ? { err: v } : undefined;
+      else {
+        if (v === null || v === '') val = undefined;
+        else { const n = Number(v); val = isNaN(n) ? v : n; }
+      }
+      if (val === undefined || val === '') continue;
+      setCell(grid, pos.r, pos.c, val);
+    }
+    return grid;
+  }
+
+  async function readXlsx(buf) {
+    const entries = readZip(buf);
+    const text = async n => {
+      const e = entries.find(x => x.name === n);
+      return e ? td.decode(await entryBytes(buf, e)) : null;
+    };
+    const wb = await text('xl/workbook.xml');
+    if (!wb) throw new Error('Arquivo sem xl/workbook.xml: não parece uma planilha Excel.');
+    const rels = parseRels(await text('xl/_rels/workbook.xml.rels'), 'xl/');
+    const sst = parseSst(await text('xl/sharedStrings.xml'));
+    const doc = parseXml(wb);
+    const sheets = [];
+    for (const s of doc.getElementsByTagNameNS('*', 'sheet')) {
+      const name = s.getAttribute('name') || ('Aba' + (sheets.length + 1));
+      const rid = s.getAttributeNS(NS_R, 'id') || s.getAttribute('r:id');
+      const path = rels[rid];
+      const xml = path ? await text(path) : null;
+      sheets.push({ name, grid: xml ? parseSheetXlsx(xml, sst) : [] });
+    }
+    return { sheets };
+  }
+
+  // ---------- leitura de .xlsb (BIFF12) ----------
+  const XLSB_ERR = { 0x00: '#NULL!', 0x07: '#DIV/0!', 0x0F: '#VALUE!', 0x17: '#REF!', 0x1D: '#NAME?', 0x24: '#NUM!', 0x2A: '#N/A', 0x2B: '#GETTING_DATA' };
+
+  // Percorre os registros: tipo (1 ou 2 bytes), tamanho (1 a 4 bytes) e conteúdo.
+  function eachRecord(bytes, cb) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const n = bytes.length;
+    let p = 0;
+    while (p < n) {
+      let b = bytes[p++];
+      let type = b & 0x7F;
+      if (b & 0x80) { b = bytes[p++]; type |= (b & 0x7F) << 7; }
+      let size = 0, shift = 0;
+      for (let k = 0; k < 4; k++) {
+        b = bytes[p++];
+        size |= (b & 0x7F) << shift;
+        shift += 7;
+        if (!(b & 0x80)) break;
+      }
+      if (p + size > n) throw new Error('Registro interno do .xlsb está incompleto.');
+      cb(type, p, size, dv);
+      p += size;
+    }
+  }
+
+  // XLWideString: uint32 de tamanho + UTF-16LE
+  function readWide(dv, p) {
+    const cch = dv.getUint32(p, true);
+    if (cch === 0xFFFFFFFF) return { str: '', next: p + 4 };
+    let s = '';
+    for (let i = 0; i < cch; i++) s += String.fromCharCode(dv.getUint16(p + 4 + 2 * i, true));
+    return { str: s, next: p + 4 + 2 * cch };
+  }
+
+  // RkNumber: inteiro (bit 1) ou double truncado (bit 0 = dividir por 100)
+  function decodeRk(dv, p) {
+    const rk = dv.getUint32(p, true);
+    let v;
+    if (rk & 2) {
+      v = (rk | 0) >> 2;
+    } else {
+      const tmp = new DataView(new ArrayBuffer(8));
+      tmp.setUint32(0, 0, true);
+      tmp.setUint32(4, (rk & 0xFFFFFFFC) >>> 0, true);
+      v = tmp.getFloat64(0, true);
+    }
+    if (rk & 1) v = v / 100;
+    return v;
+  }
+
+  async function readXlsb(buf) {
+    const entries = readZip(buf);
+    const bin = async n => {
+      const e = entries.find(x => x.name === n);
+      return e ? await entryBytes(buf, e) : null;
+    };
+    const wbBin = await bin('xl/workbook.bin');
+    if (!wbBin) throw new Error('Arquivo sem xl/workbook.bin: não parece um .xlsb válido.');
+    const relsBytes = await bin('xl/_rels/workbook.bin.rels');
+    const rels = parseRels(relsBytes ? td.decode(relsBytes) : null, 'xl/');
+
+    const defs = [];
+    eachRecord(wbBin, (t, p, size, dv) => {
+      if (t !== 156) return; // BrtBundleSh: hsState, iTabID, strRelID, strName
+      const rid = readWide(dv, p + 8);
+      const name = readWide(dv, rid.next);
+      defs.push({ name: name.str, rid: rid.str });
+    });
+
+    const sst = [];
+    const sstBin = await bin('xl/sharedStrings.bin');
+    if (sstBin) eachRecord(sstBin, (t, p, size, dv) => { if (t === 19) sst.push(readWide(dv, p + 1).str); });
+
+    const sheets = [];
+    for (const d of defs) {
+      const path = rels[d.rid];
+      const data = path ? await bin(path) : null;
+      const grid = [];
+      if (data) {
+        let row = -1;
+        eachRecord(data, (t, p, size, dv) => {
+          if (t === 0) { row = dv.getUint32(p, true); if (!grid[row]) grid[row] = []; return; }
+          if (row < 0 || t < 1 || t > 11) return;
+          const col = dv.getUint32(p, true);
+          const q = p + 8; // cabeçalho da célula: coluna (4) + estilo/flags (4)
+          let val;
+          switch (t) {
+            case 1: return;                                   // célula vazia
+            case 2: val = decodeRk(dv, q); break;             // RK
+            case 3: val = { err: XLSB_ERR[dv.getUint8(q)] || '#VALUE!' }; break;
+            case 4: val = dv.getUint8(q) !== 0; break;        // booleano
+            case 5: case 9: val = dv.getFloat64(q, true); break; // real / fórmula numérica
+            case 6: case 8: val = readWide(dv, q).str; break;    // texto / fórmula textual
+            case 7: val = sst[dv.getUint32(q, true)]; break;     // índice na tabela de textos
+            case 10: val = dv.getUint8(q) !== 0; break;       // fórmula booleana
+            case 11: val = { err: XLSB_ERR[dv.getUint8(q)] || '#VALUE!' }; break;
+          }
+          if (val === undefined || val === '') return;
+          setCell(grid, row, col, val);
+        });
+      }
+      sheets.push({ name: d.name, grid });
+    }
+    return { sheets };
+  }
+
+  // ---------- CSV ----------
+  function detectDelim(text) {
+    const line = (text.slice(0, 4000).split(/\r?\n/)[0]) || '';
+    const counts = [[';', line.split(';').length], [',', line.split(',').length], ['\t', line.split('\t').length]];
+    counts.sort((a, b) => b[1] - a[1]);
+    return counts[0][1] > 1 ? counts[0][0] : ';';
+  }
+
+  function parseCsv(text, delim) {
+    const rows = [];
+    let row = [], f = '', q = false, i = 0;
+    const n = text.length;
+    while (i < n) {
+      const ch = text[i];
+      if (q) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { f += '"'; i += 2; continue; }
+          q = false; i++; continue;
+        }
+        f += ch; i++; continue;
+      }
+      if (ch === '"') { q = true; i++; continue; }
+      if (ch === delim) { row.push(f); f = ''; i++; continue; }
+      if (ch === '\r' || ch === '\n') {
+        row.push(f); rows.push(row); row = []; f = '';
+        i += (ch === '\r' && text[i + 1] === '\n') ? 2 : 1;
+        continue;
+      }
+      f += ch; i++;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+
+  function toValue(s, convert, delim) {
+    if (s === '') return undefined;
+    if (!convert) return s;
+    const t = s.trim();
+    if (/^[+-]?(0|[1-9]\d*)$/.test(t)) {
+      // números com mais de 15 dígitos perderiam precisão: mantém como texto
+      return t.replace(/\D/g, '').length > 15 ? s : Number(t);
+    }
+    const decRe = delim === ';' ? /^[+-]?(0|[1-9]\d*),\d+$/ : /^[+-]?(0|[1-9]\d*)\.\d+$/;
+    if (decRe.test(t)) return Number(t.replace(',', '.'));
+    return s;
+  }
+
+  function csvToModel(text, delimChoice, convert) {
+    const clean = text.replace(/^﻿/, '');
+    const delim = delimChoice === 'auto' ? detectDelim(clean) : delimChoice;
+    const rows = parseCsv(clean, delim);
+    const grid = rows.map(r => r.map(s => toValue(s, convert, delim)));
+    return { sheets: [{ name: 'Planilha1', grid }] };
+  }
+
+  function csvCell(v, delim, dec) {
+    if (v === undefined || v === null) return '';
+    if (typeof v === 'number') return String(v).replace('.', dec);
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    if (typeof v === 'object') return v.err;
+    let s = String(v);
+    if (/[\r\n"]/.test(s) || s.indexOf(delim) >= 0) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function toCsvText(grid, delim) {
+    const dec = delim === ';' ? ',' : '.';
+    const lines = [];
+    for (let r = 0; r < grid.length; r++) {
+      const row = grid[r] || [];
+      const cells = [];
+      for (let c = 0; c < row.length; c++) cells.push(csvCell(row[c], delim, dec));
+      lines.push(cells.join(delim));
+    }
+    return '﻿' + lines.join('\r\n');
+  }
+
+  // ---------- escrita de .xlsx ----------
+  function cellXml(ref, v) {
+    if (typeof v === 'number') {
+      if (!isFinite(v)) return '<c r="' + ref + '" t="inlineStr"><is><t>' + esc(String(v)) + '</t></is></c>';
+      return '<c r="' + ref + '"><v>' + v + '</v></c>';
+    }
+    if (typeof v === 'boolean') return '<c r="' + ref + '" t="b"><v>' + (v ? 1 : 0) + '</v></c>';
+    if (typeof v === 'object' && v.err) return '<c r="' + ref + '" t="e"><v>' + esc(v.err) + '</v></c>';
+    return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xmlText(String(v)) + '</t></is></c>';
+  }
+
+  function sheetXml(grid) {
+    const rows = [];
+    for (let r = 0; r < grid.length; r++) {
+      const row = grid[r];
+      if (!row) continue;
+      const cells = [];
+      for (let c = 0; c < row.length; c++) {
+        const v = row[c];
+        if (v === undefined || v === null || v === '') continue;
+        cells.push(cellXml(colName(c) + (r + 1), v));
+      }
+      if (cells.length) rows.push('<row r="' + (r + 1) + '">' + cells.join('') + '</row>');
+    }
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '"><sheetData>' + rows.join('') + '</sheetData></worksheet>';
+  }
+
+  function sheetTitle(name, used) {
+    const base = (name || 'Planilha').replace(/[\[\]:*?\/\\']/g, ' ').trim().slice(0, 31) || 'Planilha';
+    let t = base, n = 2;
+    while (used.has(t.toLowerCase())) {
+      const suf = ' (' + (n++) + ')';
+      t = base.slice(0, 31 - suf.length) + suf;
+    }
+    used.add(t.toLowerCase());
+    return t;
+  }
+
+  async function writeXlsx(model) {
+    const sheets = model.sheets.length ? model.sheets : [{ name: 'Planilha1', grid: [] }];
+    const used = new Set();
+    const titles = sheets.map(s => sheetTitle(s.name, used));
+    const n = sheets.length;
+
+    const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      Array.from({ length: n }, (_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') +
+      '</Types>';
+    const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + NS_R + '/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '"><sheets>' +
+      titles.map((t, i) => '<sheet name="' + esc(t) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') +
+      '</sheets></workbook>';
+    const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      Array.from({ length: n }, (_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + NS_R + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
+      '<Relationship Id="rId' + (n + 1) + '" Type="' + NS_R + '/styles" Target="styles.xml"/></Relationships>';
+    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="' + NS_MAIN + '"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+    const files = [
+      { name: '[Content_Types].xml', bytes: te.encode(contentTypes) },
+      { name: '_rels/.rels', bytes: te.encode(rootRels) },
+      { name: 'xl/workbook.xml', bytes: te.encode(workbook) },
+      { name: 'xl/_rels/workbook.xml.rels', bytes: te.encode(wbRels) },
+      { name: 'xl/styles.xml', bytes: te.encode(styles) }
+    ];
+    sheets.forEach((s, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', bytes: te.encode(sheetXml(s.grid)) }));
+    return makeZip(files, MIME_XLSX);
+  }
+
+  // ---------- .xlsm -> .xlsx (remove só as macros; o resto é copiado byte a byte) ----------
+  async function stripMacros(buf) {
+    const entries = readZip(buf);
+    const parts = [];
+    for (const e of entries) {
+      if (/^xl\/vba/i.test(e.name)) continue;
+      let orig = null, changed = null;
+      if (e.name === '[Content_Types].xml') {
+        orig = td.decode(await entryBytes(buf, e));
+        changed = orig
+          .replace('application/vnd.ms-excel.sheet.macroEnabled.main+xml', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml')
+          .replace(/<Override\b[^>]*vba[^>]*\/>/gi, '');
+      } else if (e.name === 'xl/_rels/workbook.xml.rels') {
+        orig = td.decode(await entryBytes(buf, e));
+        changed = orig.replace(/<Relationship\b[^>]*vbaProject[^>]*\/>/gi, '');
+      }
+      if (changed !== null && changed !== orig) {
+        const bytes = te.encode(changed);
+        const data = await deflateRaw(bytes);
+        parts.push({ name: e.name, method: 8, data, crc: crc32(bytes), usize: bytes.length, csize: data.length });
+      } else {
+        parts.push({ name: e.name, method: e.method, data: entryData(buf, e), crc: e.crc, usize: e.usize, csize: e.csize });
+      }
+    }
+    return new Blob(buildZipFromParts(parts), { type: MIME_XLSX });
+  }
+
+  // ---------- nomes de arquivo ----------
+  function safeFile(name, used) {
+    const base = (name || 'aba').replace(/[\\\/:*?"<>|]/g, '_').trim() || 'aba';
+    let t = base, n = 2;
+    while (used.has(t.toLowerCase())) t = base + ' (' + (n++) + ')';
+    used.add(t.toLowerCase());
+    return t;
+  }
+
+  // Expõe as funções para teste no navegador.
+  window.ConversorExcel = { readXlsx, readXlsb, parseCsv, csvToModel, toCsvText, writeXlsx, stripMacros, makeZip, readZip, entryBytes };
+
+  // ---------- interface ----------
+  if (typeof document === 'undefined') return;
+  const $ = id => document.getElementById(id);
+  const drop = $('drop'), input = $('file'), out = $('out'), fname = $('fname');
+  const opts = $('opts'), target = $('target'), sheetSel = $('sheet'), delimSel = $('delim');
+  const fSheet = $('f-sheet'), fDelim = $('f-delim'), fNum = $('f-num'), numChk = $('num'), go = $('go'), notes = $('notes');
+  const DELIMS = { ';': ';', ',': ',', 'tab': '\t' };
+
+  const TARGETS = {
+    xlsb: [['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV']],
+    xlsx: [['csv', 'CSV']],
+    xlsm: [['xlsx', 'Excel (.xlsx), sem macros'], ['csv', 'CSV']],
+    csv: [['xlsx', 'Excel (.xlsx)']]
+  };
+  const CSV_NOTE = 'O CSV guarda só os valores: fórmulas viram o resultado e a formatação (cores, formato de número e data) se perde. Datas aparecem como número de série.';
+  const NOTES = {
+    'xlsb>xlsx': 'O .xlsb é um formato binário, então a conversão lê os valores e textos de cada célula. Fórmulas ficam só com o resultado. Cores, bordas, formatos de número e data, larguras de coluna, gráficos, tabelas, validações e macros não são copiados.',
+    'xlsb>csv': CSV_NOTE,
+    'xlsx>csv': CSV_NOTE,
+    'xlsm>xlsx': 'Só o código de macros (VBA) é removido. Fórmulas, formatação e o restante ficam iguais. Botões e controles que executavam macros deixam de funcionar.',
+    'xlsm>csv': CSV_NOTE,
+    'csv>xlsx': 'Números viram números. Textos com zero à esquerda (CEP, código) e datas escritas como texto continuam sendo texto. Desmarque a opção acima para manter tudo como texto.'
+  };
+
+  let st = null; // { base, kind, buf, text, model }
+
+  function setMsg(text, isWarn) {
+    out.textContent = '';
+    const p = document.createElement('p');
+    if (isWarn) p.className = 'warn';
+    p.textContent = text;
+    out.appendChild(p);
+  }
+
+  function updateVisibility() {
+    if (!st) return;
+    const t = target.value;
+    fSheet.hidden = !(st.kind !== 'csv' && t === 'csv');
+    fDelim.hidden = t !== 'csv';
+    fNum.hidden = st.kind !== 'csv';
+    notes.textContent = NOTES[st.kind + '>' + t] || '';
+  }
+
+  async function loadFile(file) {
+    const m = file.name.match(/\.(xlsb|xlsx|xlsm|csv)$/i);
+    if (!m) { opts.hidden = true; setMsg('Escolha um arquivo .xlsb, .xlsx, .xlsm ou .csv.', true); return; }
+    const kind = m[1].toLowerCase();
+    const base = file.name.slice(0, -kind.length - 1);
+    opts.hidden = true;
+    setMsg('Lendo arquivo…');
+    fname.textContent = '';
+    try {
+      const buf = await file.arrayBuffer();
+      st = { base, kind, buf, text: null, model: null };
+      if (kind === 'csv') {
+        st.text = td.decode(buf);
+      } else if (kind === 'xlsb') {
+        st.model = await readXlsb(buf);
+      } else {
+        st.model = await readXlsx(buf);
+      }
+
+      target.textContent = '';
+      for (const [v, label] of TARGETS[kind]) {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = label;
+        target.appendChild(o);
+      }
+
+      sheetSel.textContent = '';
+      if (st.model) {
+        const all = document.createElement('option');
+        all.value = 'all';
+        all.textContent = st.model.sheets.length > 1 ? 'Todas as abas (um ZIP com um CSV por aba)' : 'Única aba';
+        sheetSel.appendChild(all);
+        st.model.sheets.forEach((s, i) => {
+          const o = document.createElement('option');
+          o.value = String(i); o.textContent = s.name;
+          sheetSel.appendChild(o);
+        });
+        const info = st.model.sheets.length + (st.model.sheets.length === 1 ? ' aba' : ' abas');
+        fname.textContent = file.name + ' (' + info + ')';
+      } else {
+        fname.textContent = file.name;
+      }
+
+      setMsg('');
+      opts.hidden = false;
+      updateVisibility();
+    } catch (err) {
+      st = null;
+      setMsg('Erro: ' + err.message, true);
+    }
+  }
+
+  async function run() {
+    if (!st) return;
+    const t = target.value;
+    setMsg('Convertendo…');
+    try {
+      let blob, name;
+      if (st.kind === 'xlsm' && t === 'xlsx') {
+        blob = await stripMacros(st.buf);
+        name = st.base + '.xlsx';
+      } else if (t === 'xlsx') {
+        const model = st.kind === 'csv' ? csvToModel(st.text, 'auto', numChk.checked) : st.model;
+        blob = await writeXlsx(model);
+        name = st.base + '.xlsx';
+      } else {
+        const delim = DELIMS[delimSel.value] || ';';
+        const sheets = st.model.sheets;
+        if (!sheets.length) throw new Error('A planilha não tem abas.');
+        const sel = sheetSel.value;
+        if (sel === 'all' && sheets.length > 1) {
+          const used = new Set();
+          const files = sheets.map((s, i) => ({ name: safeFile(s.name || ('Aba' + (i + 1)), used) + '.csv', bytes: te.encode(toCsvText(s.grid, delim)) }));
+          blob = await makeZip(files, 'application/zip');
+          name = st.base + '_csv.zip';
+        } else {
+          const s = sheets[sel === 'all' ? 0 : parseInt(sel, 10)];
+          blob = new Blob([toCsvText(s.grid, delim)], { type: 'text/csv;charset=utf-8' });
+          name = st.base + '.csv';
+        }
+      }
+
+      out.textContent = '';
+      const p = document.createElement('p');
+      p.textContent = 'Conversão concluída. Confira o resultado antes de substituir o original.';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.className = 'btn primary';
+      a.textContent = 'Baixar ' + name;
+      out.append(p, a);
+    } catch (err) {
+      setMsg('Erro: ' + err.message, true);
+    }
+  }
+
+  target.addEventListener('change', updateVisibility);
+  go.addEventListener('click', run);
+  drop.addEventListener('click', () => input.click());
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+  input.addEventListener('change', () => { if (input.files[0]) loadFile(input.files[0]); });
+})();
+</script>
+</body>
+</html>
