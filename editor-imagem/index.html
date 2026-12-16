@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem('ferramentas-tema');document.documentElement.dataset.theme=(t==='light'?'light':'dark')}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#030305">
+<!-- Nenhuma requisição de rede é permitida além dos arquivos do próprio site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<title>Editor de imagem · Ferramentas</title>
+<meta name="description" content="Editor de imagem em camadas no navegador: seleção, pincel, máscaras, ajustes de cor, filtros, alinhamento e exportação. Nada é enviado a servidor.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/tema.css?v=3">
+<style>
+  [hidden] { display: none !important; }
+  .wrap { max-width: none; padding: 0 14px 12px; }
+  .topbar { padding: 14px 0 10px; }
+  .ed-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin: 6px 0 10px; }
+  .ed-title h1 { font-size: 26px; max-width: none; }
+  .ed-title p { font-size: 14px; color: var(--muted); }
+  .ed { display: flex; flex-direction: column; height: calc(100vh - 150px); min-height: 580px; border: 1px solid var(--line); background: var(--panel); }
+  .ed-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel2); }
+  .ed-top .sep { width: 1px; height: 26px; background: var(--line2); margin: 0 4px; }
+  .ed input[type=number] { width: 88px; padding: 6px 8px; font-size: 14px; }
+  .ed select { width: auto; padding: 6px 8px; font-size: 14px; }
+  .ed-top .btn { padding: 7px 11px; }
+  .zoomlbl { min-width: 56px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr) 290px; }
+  .tools { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-right: 1px solid var(--line); background: var(--panel2); }
+  .tbtn { font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-align: left; border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 8px 9px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .tbtn:hover { color: var(--on); border-color: var(--line2); }
+  .tbtn[aria-pressed=true] { color: var(--on); border-color: var(--accent); background: var(--panel3); }
+  .tbtn kbd { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+  #stage { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
+  #stage.over { outline: 2px dashed var(--accent); outline-offset: -8px; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hintov { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--muted); font-size: 15px; pointer-events: none; }
+  .hintov div { border: 1px dashed var(--line3); padding: 28px 30px; background: var(--panel); max-width: 30em; line-height: 1.6; }
+  .side { border-left: 1px solid var(--line); overflow: auto; min-height: 0; background: var(--panel2); scrollbar-width: thin; }
+  .sec { padding: 12px 12px 14px; border-bottom: 1px solid var(--line); }
+  .sec h4 { font-size: 10.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-soft); margin-bottom: 10px; }
+  .lrow { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; border-left: 2px solid transparent; cursor: pointer; font-size: 14px; color: var(--muted); }
+  .lrow:hover { background: var(--panel); color: var(--text); }
+  .lrow.on { background: var(--panel3); border-left-color: var(--accent); color: var(--on); }
+  .lrow .lname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lbtns { display: flex; gap: 4px; margin-top: 10px; flex-wrap: wrap; }
+  .sbtn { font: inherit; font-size: 12px; border: 1px solid var(--line2); background: transparent; color: var(--muted); padding: 4px 8px; cursor: pointer; min-width: 30px; }
+  .sbtn:hover:not(:disabled) { color: var(--on); border-color: var(--accent); }
+  .sbtn[aria-pressed=true] { color: var(--on); border-color: var(--accent); background: var(--panel3); }
+  .sbtn:disabled { opacity: .4; cursor: not-allowed; }
+  .row2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .row2 input[type=range] { width: 100%; }
+  .row2 select, .row2 input[type=color] { width: 100%; padding: 4px; font-size: 13px; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid3 .sbtn { padding: 6px 4px; }
+  .note2 { font-size: 12px; color: var(--dim); margin-top: 8px; line-height: 1.45; }
+  .statusbar { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; background: var(--panel2); }
+  .msg { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--panel3); border: 1px solid var(--accent); color: var(--text); padding: 10px 16px; font-size: 14px; z-index: 50; max-width: 90vw; }
+  details.more { margin-top: 18px; font-size: 14px; color: var(--muted); }
+  details.more summary { cursor: pointer; color: var(--text); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+  details.more ul { margin: 10px 0 0 18px; line-height: 1.7; list-style: disc; }
+  @media (max-width: 900px) {
+    .ed { height: auto; min-height: 0; }
+    .ed-body { grid-template-columns: 1fr; }
+    #stage { height: 62vh; border-bottom: 1px solid var(--line); }
+    .tools { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+    .tbtn { flex: 1 1 auto; }
+    .side { border-left: 0; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="topbar"><a class="logo" href="../">Ferramentas<i>.</i></a><nav style="display:flex;gap:26px;flex-wrap:wrap"><a href="../pdf/">PDF</a><a href="../excel-hub/">Excel</a><a href="../dax/">DAX</a><a href="../sql/">SQL</a><a href="../powerquery/">Power Query</a><a href="../pyspark/">PySpark</a><a href="../fabric/">Fabric</a><a href="../curriculo/">Currículo</a><a href="../onibus/">Ônibus</a><a href="https://eduardonunes.dev">eduardonunes.dev ↗</a><button class="theme-btn" id="themeBtn" type="button">☀ Modo claro</button></nav></header>
+
+<div class="ed-title">
+  <h1>Editor de <em>imagem</em></h1>
+  <p>Camadas, seleção, pincel, máscaras e ajustes. Tudo no seu navegador.</p>
+</div>
+
+<div class="ed">
+  <div class="ed-top">
+    <button id="openBtn" class="btn primary" type="button">Importar imagem</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <span class="sep"></span>
+    <input type="number" id="nw" min="1" max="8000" value="1920" aria-label="Largura do novo documento">
+    <input type="number" id="nh" min="1" max="8000" value="1080" aria-label="Altura do novo documento">
+    <button id="newBtn" class="btn" type="button">Novo documento</button>
+    <span class="sep"></span>
+    <button id="undo" class="btn" type="button" disabled title="Desfazer (Ctrl+Z)">Desfazer</button>
+    <button id="redo" class="btn" type="button" disabled title="Refazer (Ctrl+Shift+Z)">Refazer</button>
+    <span class="sep"></span>
+    <button id="zOut" class="btn" type="button" title="Diminuir zoom">−</button>
+    <span id="zoomLbl" class="zoomlbl">100%</span>
+    <button id="zIn" class="btn" type="button" title="Aumentar zoom">+</button>
+    <button id="zFit" class="btn" type="button" title="Ajustar à tela">Ajustar</button>
+    <button id="z100" class="btn" type="button" title="Zoom de 100%">100%</button>
+    <span class="sep"></span>
+    <select id="fmt" aria-label="Formato de exportação"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option></select>
+    <button id="expBtn" class="btn primary" type="button">Exportar</button>
+  </div>
+
+  <div class="ed-body">
+    <div class="tools" role="toolbar" aria-label="Ferramentas">
+      <button class="tbtn" data-tool="move" aria-pressed="true" title="Mover camada (V)">Mover <kbd>V</kbd></button>
+      <button class="tbtn" data-tool="select" aria-pressed="false" title="Seleção retangular (M)">Seleção <kbd>M</kbd></button>
+      <button class="tbtn" data-tool="brush" aria-pressed="false" title="Pincel (B)">Pincel <kbd>B</kbd></button>
+      <button class="tbtn" data-tool="eraser" aria-pressed="false" title="Borracha (E)">Borracha <kbd>E</kbd></button>
+      <button class="tbtn" data-tool="hand" aria-pressed="false" title="Mão para mover a vista (H ou segure Espaço)">Mão <kbd>H</kbd></button>
+    </div>
+
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <div id="hint" class="hintov"><div>Arraste uma imagem para cá, cole com Ctrl+V ou clique em <strong>Importar imagem</strong>.<br>Ou crie um <strong>Novo documento</strong> em branco.</div></div>
+    </div>
+
+    <aside class="side">
+      <section class="sec">
+        <h4>Camadas</h4>
+        <div id="layers" role="listbox" aria-label="Camadas"></div>
+        <div class="lbtns">
+          <button id="addL" class="sbtn" type="button" title="Nova camada">+ Nova</button>
+          <button id="dupL" class="sbtn" type="button" title="Duplicar (Ctrl+J)">Duplicar</button>
+          <button id="mergeL" class="sbtn" type="button" title="Mesclar com a camada de baixo (Ctrl+E)">Mesclar ↓</button>
+          <button id="delL" class="sbtn" type="button" title="Excluir camada">Excluir</button>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4>Camada ativa</h4>
+        <div class="row2"><span>Opacidade</span><span id="opacV">100%</span></div>
+        <input type="range" id="opac" min="0" max="100" value="100" aria-label="Opacidade da camada">
+        <div class="row2"><span>Mesclagem</span><span></span></div>
+        <select id="blend" aria-label="Modo de mesclagem">
+          <option value="source-over">Normal</option>
+          <option value="multiply">Multiplicar</option>
+          <option value="screen">Tela</option>
+          <option value="overlay">Sobrepor</option>
+          <option value="darken">Escurecer</option>
+          <option value="lighten">Clarear</option>
+        </select>
+        <div class="btnrow">
+          <button id="mAdd" class="sbtn" type="button">+ Máscara</button>
+          <button id="mApply" class="sbtn" type="button">Aplicar máscara</button>
+          <button id="mDel" class="sbtn" type="button">Excluir máscara</button>
+        </div>
+        <div class="btnrow">
+          <button id="tgLayer" class="sbtn" type="button" aria-pressed="true">Pintar na camada</button>
+          <button id="tgMask" class="sbtn" type="button" aria-pressed="false">Pintar na máscara</button>
+        </div>
+        <p class="note2">Na máscara, o pincel revela e a borracha oculta. Branco = visível.</p>
+      </section>
+
+      <section class="sec">
+        <h4>Pincel</h4>
+        <div class="row2"><span>Tamanho</span><span id="bsizeV">20 px</span></div>
+        <input type="range" id="bsize" min="1" max="200" value="20" aria-label="Tamanho do pincel">
+        <div class="row2"><span>Opacidade</span><span id="bopV">100%</span></div>
+        <input type="range" id="bop" min="1" max="100" value="100" aria-label="Opacidade do pincel">
+        <div class="row2"><span>Cor</span><span></span></div>
+        <input type="color" id="bcolor" value="#8a5bd8" aria-label="Cor do pincel">
+      </section>
+
+      <section class="sec">
+        <h4>Seleção</h4>
+        <div id="selInfo" class="note2" style="margin:0 0 8px">Sem seleção</div>
+        <div class="btnrow">
+          <button id="selAll" class="sbtn" type="button" title="Selecionar tudo (Ctrl+A)">Tudo</button>
+          <button id="selNone" class="sbtn" type="button" title="Desselecionar (Esc)">Nada</button>
+          <button id="selCopy" class="sbtn" type="button" title="Copiar a seleção para nova camada (Ctrl+C)">Copiar p/ nova camada</button>
+          <button id="selDel" class="sbtn" type="button" title="Apagar (Del)">Apagar</button>
+          <button id="selFill" class="sbtn" type="button" title="Preencher com a cor do pincel">Preencher</button>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4>Alinhar camada</h4>
+        <div class="grid3">
+          <button class="sbtn" type="button" data-align="left" title="Alinhar à esquerda">Esquerda</button>
+          <button class="sbtn" type="button" data-align="hcenter" title="Centralizar horizontalmente">Centro H</button>
+          <button class="sbtn" type="button" data-align="right" title="Alinhar à direita">Direita</button>
+          <button class="sbtn" type="button" data-align="top" title="Alinhar ao topo">Topo</button>
+          <button class="sbtn" type="button" data-align="vcenter" title="Centralizar verticalmente">Centro V</button>
+          <button class="sbtn" type="button" data-align="bottom" title="Alinhar à base">Base</button>
+        </div>
+        <p class="note2">Usa a seleção como referência, ou a tela se não houver seleção.</p>
+      </section>
+
+      <section class="sec">
+        <h4>Ajustes e filtros</h4>
+        <select id="adjOp" aria-label="Ajuste ou filtro">
+          <option value="brilho">Brilho</option>
+          <option value="contraste">Contraste</option>
+          <option value="saturacao">Saturação</option>
+          <option value="matiz">Matiz</option>
+          <option value="desfoque">Filtro: Desfoque</option>
+          <option value="nitidez">Filtro: Nitidez</option>
+          <option value="pixelizar">Filtro: Pixelizar</option>
+        </select>
+        <div class="row2"><span id="adjLbl">Brilho</span><span id="adjValV">0</span></div>
+        <input type="range" id="adjVal" min="-100" max="100" value="0" aria-label="Valor do ajuste">
+        <div class="btnrow">
+          <button id="adjApply" class="sbtn" type="button">Aplicar</button>
+          <button id="adjCancel" class="sbtn" type="button">Cancelar</button>
+          <button id="inv" class="sbtn" type="button">Inverter cores</button>
+          <button id="gray" class="sbtn" type="button">Tons de cinza</button>
+        </div>
+        <p class="note2">Aplica na camada ativa, dentro da seleção se houver. A prévia aparece enquanto você move o controle.</p>
+      </section>
+    </aside>
+  </div>
+
+  <div class="statusbar">
+    <span id="stDoc">Sem documento</span>
+    <span id="stPos"></span>
+    <span id="stLayer"></span>
+  </div>
+</div>
+
+<details class="more">
+  <summary>Atalhos e o que ainda não tem</summary>
+  <ul>
+    <li>Roda do mouse: zoom no ponto do cursor. Espaço + arrastar, ou a ferramenta Mão: mover a vista.</li>
+    <li>V mover · M seleção · B pincel · E borracha · H mão · Esc desselecionar · Del apagar seleção.</li>
+    <li>Ctrl+Z desfazer · Ctrl+Shift+Z ou Ctrl+Y refazer · Ctrl+A tudo · Ctrl+C seleção para nova camada · Ctrl+J duplicar · Ctrl+E mesclar com a de baixo · Setas mover a camada (Shift: 10 px).</li>
+    <li>Ainda fora desta versão: texto, formas vetoriais, transformar (escalar/girar), seleção livre ou por varinha, camadas de ajuste não destrutivas, modos de cor CMYK e redimensionar a imagem.</li>
+  </ul>
+</details>
+</div>
+
+<div id="msg" class="msg" hidden role="status"></div>
+
+<script>(function(){var b=document.getElementById('themeBtn');if(!b)return;var r=document.documentElement;function lab(){var l=r.dataset.theme==='light';b.textContent=l?'☾ Modo escuro':'☀ Modo claro';b.setAttribute('aria-label',l?'Mudar para o modo escuro':'Mudar para o modo claro');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=l?'#f7f6fa':'#030305'}b.addEventListener('click',function(){var n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;try{localStorage.setItem('ferramentas-tema',n)}catch(e){}lab()});lab()})();</script>
+
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), view = $('view'), vctx = view.getContext('2d');
+  const comp = document.createElement('canvas'), cctx = comp.getContext('2d');
+  const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');
+  const LIMIT = 20;
+
+  let W = 0, H = 0;                 // tamanho do documento
+  let layers = [];                  // ordem: índice 0 = fundo, último = topo
+  let activeId = null, nid = 1;
+  let tool = 'move', paintTarget = 'layer';
+  let sel = null;                   // seleção retangular em coordenadas do documento
+  let zoom = 1, panX = 0, panY = 0; // panX/panY em pixels CSS da área de desenho
+  let undoS = [], redoS = [];
+  let live = null;                  // prévia de ajuste/filtro em andamento
+  let drag = null, spaceDown = false, sliderPushed = false;
+  let needComp = true, rafId = 0, ckKey = '', ckPat = null;
+
+  // ---------- utilitários ----------
+  function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function clone(s) { const c = mk(s.width, s.height); c.getContext('2d').drawImage(s, 0, 0); return c; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function findL(id) { return layers.find(l => l.id === id) || null; }
+  function active() { return findL(activeId); }
+  function toast(t) {
+    const m = $('msg'); m.textContent = t; m.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { m.hidden = true; }, 3500);
+  }
+  function setDoc(w, h) {
+    W = w; H = h;
+    comp.width = w; comp.height = h;
+    scratch.width = w; scratch.height = h;
+  }
+  function makeLayer(name) {
+    return { id: nid++, name: name || ('Camada ' + (layers.length + 1)), vis: true, opacity: 1,
+             blend: 'source-over', x: 0, y: 0, cv: mk(W, H), mask: null };
+  }
+  function insertLayer(N, after) {
+    const i = after ? layers.indexOf(after) : layers.length - 1;
+    layers.splice(i + 1, 0, N);
+    activeId = N.id;
+  }
+
+  // ---------- histórico ----------
+  // "p": pixels de uma camada (ou máscara) antes da mudança; "s": estrutura (camadas e propriedades).
+  // Ao desfazer, o estado atual vai para a pilha de refazer, do mesmo jeito.
+  function trim() { if (undoS.length > LIMIT) undoS.shift(); }
+  function snapState() { return { layers: layers.map(l => Object.assign({}, l)), activeId }; }
+  function pushStruct() { undoS.push({ t: 's', st: snapState() }); trim(); redoS = []; }
+  function pushPx(L, which) {
+    undoS.push({ t: 'p', id: L.id, w: which, img: clone(which === 'mask' ? L.mask : L.cv) });
+    trim(); redoS = [];
+  }
+  function applyEntry(e) {
+    if (e.t === 's') {
+      const inv = { t: 's', st: snapState() };
+      layers = e.st.layers.map(l => Object.assign({}, l));
+      activeId = e.st.activeId;
+      return inv;
+    }
+    const L = findL(e.id);
+    if (!L) return null;
+    const tgt = e.w === 'mask' ? L.mask : L.cv;
+    if (!tgt) return null;
+    const inv = { t: 'p', id: e.id, w: e.w, img: clone(tgt) };
+    const c = tgt.getContext('2d');
+    c.clearRect(0, 0, tgt.width, tgt.height);
+    c.drawImage(e.img, 0, 0);
+    return inv;
+  }
+  function undo() {
+    if (live) liveCancel();
+    const e = undoS.pop(); if (!e) return;
+    const inv = applyEntry(e); if (inv) redoS.push(inv);
+    markDirty(); updateUI();
+  }
+  function redo() {
+    if (live) liveCancel();
+    const e = redoS.pop(); if (!e) return;
+    const inv = applyEntry(e); if (inv) { undoS.push(inv); trim(); }
+    markDirty(); updateUI();
+  }
+
+  // ---------- composição e desenho ----------
+  function composite() {
+    cctx.globalAlpha = 1; cctx.globalCompositeOperation = 'source-over';
+    cctx.clearRect(0, 0, W, H);
+    for (const L of layers) {
+      if (!L.vis || L.opacity <= 0) continue;
+      let src = L.cv, ox = L.x, oy = L.y;
+      if (L.mask) {
+        sctx.globalCompositeOperation = 'source-over';
+        sctx.clearRect(0, 0, W, H);
+        sctx.drawImage(L.cv, L.x, L.y);
+        sctx.globalCompositeOperation = 'destination-in';
+        sctx.drawImage(L.mask, L.x, L.y);
+        sctx.globalCompositeOperation = 'source-over';
+        src = scratch; ox = 0; oy = 0;
+      }
+      cctx.globalAlpha = L.opacity;
+      cctx.globalCompositeOperation = L.blend;
+      cctx.drawImage(src, ox, oy);
+    }
+    cctx.globalAlpha = 1; cctx.globalCompositeOperation = 'source-over';
+  }
+  function checker(light) {
+    const key = light ? 'l' : 'd';
+    if (ckKey === key && ckPat) return ckPat;
+    const c = mk(16, 16), x = c.getContext('2d');
+    x.fillStyle = light ? '#ffffff' : '#1d1c25'; x.fillRect(0, 0, 16, 16);
+    x.fillStyle = light ? '#e4e1ec' : '#27252f'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8);
+    ckKey = key; ckPat = vctx.createPattern(c, 'repeat');
+    return ckPat;
+  }
+  function schedule() { if (!rafId) rafId = requestAnimationFrame(render); }
+  function markDirty() { needComp = true; schedule(); }
+  function render() {
+    rafId = 0;
+    const dpr = window.devicePixelRatio || 1;
+    const light = document.documentElement.dataset.theme === 'light';
+    vctx.setTransform(1, 0, 0, 1, 0, 0);
+    vctx.fillStyle = light ? '#dcd9e5' : '#0b0a10';
+    vctx.fillRect(0, 0, view.width, view.height);
+    if (!W) { $('hint').hidden = false; return; }
+    $('hint').hidden = true;
+    if (needComp) { composite(); needComp = false; }
+    const X = panX * dpr, Y = panY * dpr, DW = W * zoom * dpr, DH = H * zoom * dpr;
+    vctx.save();
+    vctx.beginPath(); vctx.rect(X, Y, DW, DH); vctx.clip();
+    vctx.fillStyle = checker(light); vctx.fillRect(X, Y, DW, DH);
+    vctx.imageSmoothingEnabled = zoom < 1;
+    vctx.drawImage(comp, X, Y, DW, DH);
+    vctx.restore();
+    vctx.lineWidth = 1; vctx.strokeStyle = 'rgba(138,91,216,.9)';
+    vctx.strokeRect(X + 0.5, Y + 0.5, DW - 1, DH - 1);
+    if (sel) {
+      const sx = X + sel.x * zoom * dpr, sy = Y + sel.y * zoom * dpr;
+      const sw = sel.w * zoom * dpr, sh = sel.h * zoom * dpr;
+      vctx.setLineDash([5 * dpr, 4 * dpr]);
+      vctx.strokeStyle = '#000'; vctx.strokeRect(sx + 0.5, sy + 0.5, sw, sh);
+      vctx.lineDashOffset = 5 * dpr; vctx.strokeStyle = '#fff'; vctx.strokeRect(sx + 0.5, sy + 0.5, sw, sh);
+      vctx.setLineDash([]); vctx.lineDashOffset = 0;
+    }
+  }
+  function resizeView() {
+    const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    view.width = Math.max(1, Math.round(r.width * dpr));
+    view.height = Math.max(1, Math.round(r.height * dpr));
+    schedule();
+  }
+
+  // ---------- zoom e vista ----------
+  function setZoom(z, cx, cy) {
+    if (!W) return;
+    const nz = clamp(z, 0.05, 32);
+    const dx = (cx - panX) / zoom, dy = (cy - panY) / zoom;
+    zoom = nz; panX = cx - dx * nz; panY = cy - dy * nz;
+    updateUI();
+  }
+  function centerZoom(z) { const r = view.getBoundingClientRect(); setZoom(z, r.width / 2, r.height / 2); }
+  function fit() {
+    if (!W) return;
+    const r = view.getBoundingClientRect();
+    zoom = clamp(Math.min((r.width - 60) / W, (r.height - 60) / H), 0.05, 32);
+    panX = (r.width - W * zoom) / 2; panY = (r.height - H * zoom) / 2;
+    updateUI();
+  }
+  function cssPos(e) { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function toDoc(e) { const p = cssPos(e); return { x: (p.x - panX) / zoom, y: (p.y - panY) / zoom }; }
+
+  // ---------- seleção e regiões ----------
+  function regionOf(L) {
+    const r = sel || { x: 0, y: 0, w: W, h: H };
+    const x = Math.max(0, Math.floor(r.x - L.x)), y = Math.max(0, Math.floor(r.y - L.y));
+    const x2 = Math.min(W, Math.ceil(r.x + r.w - L.x)), y2 = Math.min(H, Math.ceil(r.y + r.h - L.y));
+    if (x2 <= x || y2 <= y) return null;
+    return { x, y, w: x2 - x, h: y2 - y };
+  }
+  function normRect(ax, ay, bx, by) {
+    const x = Math.round(Math.min(ax, bx)), y = Math.round(Math.min(ay, by));
+    return { x, y, w: Math.round(Math.max(ax, bx)) - x, h: Math.round(Math.max(ay, by)) - y };
+  }
+
+  // ---------- filtros e ajustes (operam em ImageData) ----------
+  function blurAxis(src, dst, w, h, r, horiz) {
+    const n = horiz ? w : h, m = horiz ? h : w, div = 2 * r + 1;
+    for (let j = 0; j < m; j++) {
+      for (let c = 0; c < 4; c++) {
+        const at = i => horiz ? (((j * w) + i) << 2) + c : (((i * w) + j) << 2) + c;
+        let sum = 0;
+        for (let i = -r; i <= r; i++) sum += src[at(clamp(i, 0, n - 1))];
+        for (let i = 0; i < n; i++) {
+          dst[at(i)] = sum / div;
+          sum += src[at(clamp(i + r + 1, 0, n - 1))] - src[at(clamp(i - r, 0, n - 1))];
+        }
+      }
+    }
+  }
+  function boxBlur(d, w, h, r) {
+    const t = new Uint8ClampedArray(d.length);
+    blurAxis(d, t, w, h, r, true);
+    blurAxis(t, d, w, h, r, false);
+    return d;
+  }
+  function sharpen(d, w, h, k) {
+    const s = new Uint8ClampedArray(d), st = w << 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) << 2;
+      const l = x > 0 ? i - 4 : i, r = x < w - 1 ? i + 4 : i;
+      const u = y > 0 ? i - st : i, dn = y < h - 1 ? i + st : i;
+      for (let c = 0; c < 3; c++) {
+        const avg = (s[l + c] + s[r + c] + s[u + c] + s[dn + c]) / 4;
+        d[i + c] = s[i + c] + k * (s[i + c] - avg);
+      }
+    }
+    return d;
+  }
+  function pixelate(d, w, h, b) {
+    for (let by = 0; by < h; by += b) for (let bx = 0; bx < w; bx += b) {
+      const ex = Math.min(w, bx + b), ey = Math.min(h, by + b);
+      let R = 0, G = 0, B = 0, A = 0, n = 0;
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) {
+        const i = (y * w + x) << 2; R += d[i]; G += d[i + 1]; B += d[i + 2]; A += d[i + 3]; n++;
+      }
+      R /= n; G /= n; B /= n; A /= n;
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) {
+        const i = (y * w + x) << 2; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = A;
+      }
+    }
+    return d;
+  }
+  const OPS = {
+    brilho: { label: 'Brilho', min: -100, max: 100, def: 0, f(d, w, h, v) {
+      const a = v * 2.55;
+      for (let i = 0; i < d.length; i += 4) { d[i] += a; d[i + 1] += a; d[i + 2] += a; }
+      return d; } },
+    contraste: { label: 'Contraste', min: -100, max: 100, def: 0, f(d, w, h, v) {
+      const c = clamp(v, -99, 99), k = 259 * (c + 255) / (255 * (259 - c));
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = k * (d[i] - 128) + 128; d[i + 1] = k * (d[i + 1] - 128) + 128; d[i + 2] = k * (d[i + 2] - 128) + 128;
+      }
+      return d; } },
+    saturacao: { label: 'Saturação (%)', min: -100, max: 100, def: 0, f(d, w, h, v) {
+      const s = 1 + v / 100;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        d[i] = g + (d[i] - g) * s; d[i + 1] = g + (d[i + 1] - g) * s; d[i + 2] = g + (d[i + 2] - g) * s;
+      }
+      return d; } },
+    matiz: { label: 'Matiz (graus)', min: -180, max: 180, def: 0, f(d, w, h, v) {
+      const a = v * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      const m = [
+        0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+        0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
+        0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072];
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        d[i] = m[0] * r + m[1] * g + m[2] * b;
+        d[i + 1] = m[3] * r + m[4] * g + m[5] * b;
+        d[i + 2] = m[6] * r + m[7] * g + m[8] * b;
+      }
+      return d; } },
+    desfoque: { label: 'Raio do desfoque', min: 0, max: 20, def: 0, f(d, w, h, v) {
+      const r = Math.round(v); return r < 1 ? d : boxBlur(d, w, h, r); } },
+    nitidez: { label: 'Força da nitidez (%)', min: 0, max: 200, def: 0, f(d, w, h, v) {
+      return v <= 0 ? d : sharpen(d, w, h, v / 100); } },
+    pixelizar: { label: 'Tamanho do bloco (px)', min: 1, max: 64, def: 1, f(d, w, h, v) {
+      const b = Math.round(v); return b <= 1 ? d : pixelate(d, w, h, b); } },
+    inverter: { f(d) {
+      for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; }
+      return d; } },
+    cinza: { f(d) {
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        d[i] = g; d[i + 1] = g; d[i + 2] = g;
+      }
+      return d; } }
+  };
+  function applyOp(L, op, v) {
+    const r = regionOf(L); if (!r) return;
+    const c = L.cv.getContext('2d');
+    const img = c.getImageData(r.x, r.y, r.w, r.h);
+    const out = OPS[op].f(img.data, r.w, r.h, v);
+    c.putImageData(new ImageData(out, r.w, r.h), r.x, r.y);
+  }
+
+  // prévia ao vivo: guarda o estado antes e reaplica a cada mudança do controle
+  function liveCancel() {
+    if (!live) return;
+    const L = findL(live.id);
+    if (L) { const c = L.cv.getContext('2d'); c.clearRect(0, 0, W, H); c.drawImage(live.snap, 0, 0); }
+    live = null; markDirty();
+  }
+  function liveCommit() {
+    if (!live) return;
+    const L = findL(live.id);
+    if (L) { undoS.push({ t: 'p', id: L.id, w: 'cv', img: live.snap }); trim(); redoS = []; }
+    live = null; markDirty(); updateUI();
+  }
+  function livePreview() {
+    const L = active(); if (!L) return;
+    if (!live || live.id !== L.id) { if (live) liveCancel(); live = { id: L.id, snap: clone(L.cv) }; }
+    const c = L.cv.getContext('2d');
+    c.clearRect(0, 0, W, H); c.drawImage(live.snap, 0, 0);
+    applyOp(L, $('adjOp').value, Number($('adjVal').value));
+    markDirty();
+  }
+  function instant(op) {
+    const L = active(); if (!L) { toast('Selecione uma camada.'); return; }
+    if (live) liveCancel();
+    pushPx(L, 'cv'); applyOp(L, op, 0);
+    markDirty(); updateUI();
+  }
+
+  // ---------- pincel e borracha ----------
+  function strokeTo(d, x, y) {
+    const L = d.L, t = d.which === 'mask' ? L.mask : L.cv;
+    const c = t.getContext('2d');
+    c.save();
+    c.translate(-L.x, -L.y);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = Number($('bsize').value);
+    c.globalAlpha = Number($('bop').value) / 100;
+    c.strokeStyle = $('bcolor').value;
+    c.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+    c.beginPath(); c.moveTo(d.lx, d.ly); c.lineTo(x, y); c.stroke();
+    c.restore();
+    d.lx = x; d.ly = y;
+    markDirty();
+  }
+
+  // ---------- ponteiro ----------
+  function setTool(t) {
+    if (live) liveCancel();
+    tool = t;
+    document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+    updateCursor();
+  }
+  function updateCursor() {
+    view.style.cursor = (spaceDown || tool === 'hand') ? 'grab' : (tool === 'move' ? 'move' : 'crosshair');
+  }
+  view.addEventListener('wheel', e => {
+    if (!W) return;
+    e.preventDefault();
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    const p = cssPos(e);
+    setZoom(zoom * Math.exp(-dy * 0.0015), p.x, p.y);
+  }, { passive: false });
+
+  view.addEventListener('pointerdown', e => {
+    if (!W) return;
+    const p = toDoc(e);
+    if (e.button === 1 || spaceDown || tool === 'hand') {
+      drag = { k: 'pan', sx: e.clientX, sy: e.clientY, px: panX, py: panY };
+    } else if (e.button !== 0) {
+      return;
+    } else if (tool === 'move') {
+      const L = active(); if (!L) { toast('Selecione uma camada.'); return; }
+      if (live) liveCommit();
+      pushStruct();
+      drag = { k: 'move', L, sx: p.x, sy: p.y, ox: L.x, oy: L.y, moved: false };
+    } else if (tool === 'select') {
+      if (live) liveCommit();
+      sel = null;
+      drag = { k: 'sel', x0: clamp(p.x, 0, W), y0: clamp(p.y, 0, H) };
+    } else if (tool === 'brush' || tool === 'eraser') {
+      const L = active(); if (!L) { toast('Crie ou importe uma camada primeiro.'); return; }
+      if (paintTarget === 'mask' && !L.mask) { toast('Esta camada não tem máscara.'); return; }
+      if (live) liveCommit();
+      const which = (paintTarget === 'mask' && L.mask) ? 'mask' : 'cv';
+      pushPx(L, which);
+      drag = { k: 'paint', L, which, lx: p.x, ly: p.y };
+      strokeTo(drag, p.x, p.y);
+    }
+    if (drag) view.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  view.addEventListener('pointermove', e => {
+    if (W) {
+      const p = toDoc(e);
+      $('stPos').textContent = 'Cursor: ' + Math.floor(p.x) + ', ' + Math.floor(p.y) + ' px';
+    }
+    if (!drag) return;
+    if (drag.k === 'pan') {
+      panX = drag.px + (e.clientX - drag.sx); panY = drag.py + (e.clientY - drag.sy);
+      schedule();
+    } else if (drag.k === 'move') {
+      const p = toDoc(e);
+      const nx = Math.round(drag.ox + p.x - drag.sx), ny = Math.round(drag.oy + p.y - drag.sy);
+      if (nx !== drag.L.x || ny !== drag.L.y) {
+        drag.L.x = nx; drag.L.y = ny; drag.moved = true; markDirty();
+      }
+    } else if (drag.k === 'sel') {
+      const p = toDoc(e);
+      sel = normRect(drag.x0, drag.y0, clamp(p.x, 0, W), clamp(p.y, 0, H));
+      schedule();
+    } else if (drag.k === 'paint') {
+      const p = toDoc(e);
+      strokeTo(drag, p.x, p.y);
+    }
+  });
+  function endDrag() {
+    if (!drag) return;
+    if (drag.k === 'move' && !drag.moved) undoS.pop();
+    if (drag.k === 'sel' && sel && (sel.w < 1 || sel.h < 1)) sel = null;
+    drag = null;
+    updateUI();
+  }
+  view.addEventListener('pointerup', endDrag);
+  view.addEventListener('pointercancel', endDrag);
+
+  // ---------- camadas ----------
+  function selectLayer(id) {
+    if (live) liveCancel();
+    activeId = id;
+    updateUI();
+  }
+  function addLayer() {
+    pushStruct();
+    insertLayer(makeLayer(), active());
+    markDirty(); updateUI();
+  }
+  function dupLayer() {
+    const L = active(); if (!L) return;
+    pushStruct();
+    const N = Object.assign({}, L, { id: nid++, name: L.name + ' cópia', cv: clone(L.cv), mask: L.mask ? clone(L.mask) : null });
+    insertLayer(N, L);
+    markDirty(); updateUI();
+  }
+  function delLayer() {
+    const L = active(); if (!L) return;
+    const i = layers.indexOf(L);
+    pushStruct();
+    layers.splice(i, 1);
+    activeId = layers.length ? layers[Math.min(i, layers.length - 1)].id : null;
+    if (paintTarget === 'mask') paintTarget = 'layer';
+    markDirty(); updateUI();
+  }
+  function moveLayer(dir) {
+    const L = active(); if (!L) return;
+    const i = layers.indexOf(L), j = i + dir;
+    if (j < 0 || j >= layers.length) return;
+    pushStruct();
+    layers[i] = layers[j]; layers[j] = L;
+    markDirty(); updateUI();
+  }
+  function mergeDown() {
+    const U = active(); if (!U) return;
+    const i = layers.indexOf(U); if (i <= 0) { toast('Não há camada abaixo para mesclar.'); return; }
+    const D = layers[i - 1];
+    if (live) liveCancel();
+    pushPx(D, 'cv');            // o conteúdo de D muda: guarda antes
+    pushStruct();              // e depois a mudança de camadas
+    const tmp = [];
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(U.cv, U.x, U.y);
+    if (U.mask) { sctx.globalCompositeOperation = 'destination-in'; sctx.drawImage(U.mask, U.x, U.y); sctx.globalCompositeOperation = 'source-over'; }
+    const c = D.cv.getContext('2d');
+    c.globalAlpha = U.opacity; c.globalCompositeOperation = U.blend;
+    c.drawImage(scratch, -D.x, -D.y);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    tmp.length = 0;
+    layers.splice(i, 1);
+    activeId = D.id;
+    markDirty(); updateUI();
+  }
+  function addMask() {
+    const L = active(); if (!L || L.mask) return;
+    pushStruct();
+    const m = mk(W, H), c = m.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    L.mask = m;
+    markDirty(); updateUI();
+  }
+  function delMask() {
+    const L = active(); if (!L || !L.mask) return;
+    pushStruct(); L.mask = null;
+    if (paintTarget === 'mask') paintTarget = 'layer';
+    markDirty(); updateUI();
+  }
+  function applyMask() {
+    const L = active(); if (!L || !L.mask) return;
+    pushPx(L, 'cv');            // os pixels da camada mudam
+    pushStruct();
+    const c = L.cv.getContext('2d');
+    c.save(); c.globalCompositeOperation = 'destination-in'; c.drawImage(L.mask, 0, 0); c.restore();
+    L.mask = null;
+    if (paintTarget === 'mask') paintTarget = 'layer';
+    markDirty(); updateUI();
+  }
+  function renameLayer(L) {
+    const n = prompt('Nome da camada:', L.name);
+    if (n === null) return;
+    const name = n.trim(); if (!name) return;
+    pushStruct();
+    const cur = findL(L.id); if (cur) cur.name = name;
+    updateUI();
+  }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function renderLayers() {
+    const box = $('layers'); box.textContent = '';
+    if (!layers.length) { box.appendChild(el('p', 'note2', 'Nenhuma camada.')); return; }
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const L = layers[i];
+      const row = el('div', 'lrow' + (L.id === activeId ? ' on' : ''));
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(L.id === activeId));
+      row.addEventListener('click', () => selectLayer(L.id));
+      const eye = el('button', 'sbtn', L.vis ? '◉' : '○');
+      eye.type = 'button'; eye.title = L.vis ? 'Ocultar camada' : 'Mostrar camada';
+      eye.setAttribute('aria-label', eye.title);
+      eye.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const cur = findL(L.id); if (!cur) return;
+        pushStruct(); cur.vis = !cur.vis; markDirty(); updateUI();
+      });
+      const name = el('span', 'lname', L.name);
+      name.title = 'Duplo clique para renomear';
+      name.addEventListener('dblclick', ev => { ev.stopPropagation(); renameLayer(L); });
+      const up = el('button', 'sbtn', '↑'); up.type = 'button'; up.title = 'Subir camada';
+      up.disabled = i === layers.length - 1;
+      up.addEventListener('click', ev => { ev.stopPropagation(); selectLayer(L.id); moveLayer(1); });
+      const dn = el('button', 'sbtn', '↓'); dn.type = 'button'; dn.title = 'Descer camada';
+      dn.disabled = i === 0;
+      dn.addEventListener('click', ev => { ev.stopPropagation(); selectLayer(L.id); moveLayer(-1); });
+      row.append(eye, name, up, dn);
+      box.appendChild(row);
+    }
+  }
+
+  // ---------- alinhamento ----------
+  function contentBounds(L) {
+    const d = L.cv.getContext('2d').getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (d[((y * W + x) << 2) + 3] > 0) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) return null;
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  function align(kind) {
+    const L = active(); if (!L) { toast('Selecione uma camada.'); return; }
+    const b = contentBounds(L);
+    if (!b) { toast('A camada está vazia.'); return; }
+    const R = sel || { x: 0, y: 0, w: W, h: H };
+    let nx = L.x, ny = L.y;
+    if (kind === 'left') nx = R.x - b.x;
+    if (kind === 'right') nx = R.x + R.w - (b.x + b.w);
+    if (kind === 'hcenter') nx = R.x + (R.w - b.w) / 2 - b.x;
+    if (kind === 'top') ny = R.y - b.y;
+    if (kind === 'bottom') ny = R.y + R.h - (b.y + b.h);
+    if (kind === 'vcenter') ny = R.y + (R.h - b.h) / 2 - b.y;
+    pushStruct();
+    const cur = findL(L.id);
+    cur.x = Math.round(nx); cur.y = Math.round(ny);
+    markDirty(); updateUI();
+  }
+
+  // ---------- seleção ----------
+  function clearSel() {
+    const L = active(); if (!L || !sel) return;
+    const which = (paintTarget === 'mask' && L.mask) ? 'mask' : 'cv';
+    const r = regionOf(L); if (!r) return;
+    pushPx(L, which);
+    const c = (which === 'mask' ? L.mask : L.cv).getContext('2d');
+    c.save(); c.globalCompositeOperation = 'destination-out';
+    c.fillRect(r.x, r.y, r.w, r.h); c.restore();
+    markDirty();
+  }
+  function fillSel() {
+    const L = active(); if (!L || !sel) return;
+    const which = (paintTarget === 'mask' && L.mask) ? 'mask' : 'cv';
+    const r = regionOf(L); if (!r) return;
+    pushPx(L, which);
+    const c = (which === 'mask' ? L.mask : L.cv).getContext('2d');
+    c.save(); c.fillStyle = $('bcolor').value; c.fillRect(r.x, r.y, r.w, r.h); c.restore();
+    markDirty();
+  }
+  function selToLayer() {
+    const L = active(); if (!L || !sel) return;
+    pushStruct();
+    const N = makeLayer(L.name + ' (seleção)');
+    const x = N.cv.getContext('2d');
+    x.save();
+    x.beginPath(); x.rect(sel.x, sel.y, sel.w, sel.h); x.clip();
+    if (L.mask) {
+      sctx.globalCompositeOperation = 'source-over'; sctx.clearRect(0, 0, W, H);
+      sctx.drawImage(L.cv, L.x, L.y);
+      sctx.globalCompositeOperation = 'destination-in'; sctx.drawImage(L.mask, L.x, L.y);
+      sctx.globalCompositeOperation = 'source-over';
+      x.drawImage(scratch, 0, 0);
+    } else {
+      x.drawImage(L.cv, L.x, L.y);
+    }
+    x.restore();
+    insertLayer(N, L);
+    markDirty(); updateUI();
+  }
+
+  // ---------- ajustes: controles ----------
+  function syncAdjControls() {
+    const o = OPS[$('adjOp').value];
+    const s = $('adjVal');
+    s.min = o.min; s.max = o.max; s.value = o.def;
+    $('adjLbl').textContent = o.label;
+    $('adjValV').textContent = o.def;
+  }
+
+  // ---------- importação e documento ----------
+  async function importFiles(files) {
+    for (const f of files) {
+      if (!f.type || !f.type.startsWith('image/')) { toast('Não é imagem: ' + f.name); continue; }
+      let bmp;
+      try { bmp = await createImageBitmap(f); }
+      catch (err) { toast('Não foi possível abrir ' + f.name); continue; }
+      const name = f.name.replace(/\.[^.]+$/, '') || 'Imagem';
+      if (!W) {
+        setDoc(bmp.width, bmp.height);
+        layers = []; undoS = []; redoS = [];
+        const L = makeLayer(name);
+        L.cv.getContext('2d').drawImage(bmp, 0, 0);
+        layers.push(L); activeId = L.id;
+        fit();
+      } else {
+        pushStruct();
+        const L = makeLayer(name);
+        L.x = Math.round((W - bmp.width) / 2); L.y = Math.round((H - bmp.height) / 2);
+        L.cv.getContext('2d').drawImage(bmp, 0, 0);
+        insertLayer(L, active());
+      }
+      if (bmp.close) bmp.close();
+    }
+    markDirty(); updateUI();
+  }
+  function newDoc() {
+    const w = clamp(Math.round(Number($('nw').value)) || 1920, 1, 8000);
+    const h = clamp(Math.round(Number($('nh').value)) || 1080, 1, 8000);
+    if (layers.length && !confirm('Descartar o documento atual e criar um novo?')) return;
+    setDoc(w, h);
+    const L = makeLayer('Fundo');
+    const c = L.cv.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+    layers = [L]; activeId = L.id; undoS = []; redoS = []; sel = null; live = null;
+    fit(); markDirty(); updateUI();
+  }
+  function exportImage() {
+    if (!W) { toast('Nada para exportar.'); return; }
+    const type = $('fmt').value;
+    composite();
+    const out = mk(W, H), x = out.getContext('2d');
+    if (type === 'image/jpeg') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); }
+    x.drawImage(comp, 0, 0);
+    out.toBlob(b => {
+      if (!b) { toast('Falha ao gerar a imagem.'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = 'imagem-editada.' + (type === 'image/png' ? 'png' : 'jpg');
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, type, 0.92);
+  }
+
+  // ---------- interface ----------
+  function updateUI() {
+    renderLayers();
+    const L = active();
+    if (!L && paintTarget === 'mask') paintTarget = 'layer';
+    $('opac').disabled = !L; $('blend').disabled = !L;
+    if (L) {
+      $('opac').value = Math.round(L.opacity * 100);
+      $('opacV').textContent = Math.round(L.opacity * 100) + '%';
+      $('blend').value = L.blend;
+    }
+    $('mAdd').disabled = !L || !!(L && L.mask);
+    $('mApply').disabled = !L || !(L && L.mask);
+    $('mDel').disabled = !L || !(L && L.mask);
+    $('tgMask').disabled = !L || !(L && L.mask);
+    $('tgLayer').setAttribute('aria-pressed', String(paintTarget === 'layer'));
+    $('tgMask').setAttribute('aria-pressed', String(paintTarget === 'mask'));
+    $('delL').disabled = !L; $('dupL').disabled = !L; $('mergeL').disabled = !L;
+    $('addL').disabled = !W;
+    $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length;
+    $('selInfo').textContent = sel ? ('Seleção: ' + sel.w + ' × ' + sel.h + ' px em ' + sel.x + ', ' + sel.y) : 'Sem seleção';
+    ['selAll', 'selNone', 'selCopy', 'selDel', 'selFill'].forEach(id => { $(id).disabled = !W; });
+    $('selCopy').disabled = !sel || !L; $('selDel').disabled = !sel || !L; $('selFill').disabled = !sel || !L;
+    $('selNone').disabled = !sel;
+    $('zoomLbl').textContent = Math.round(zoom * 100) + '%';
+    $('stDoc').textContent = W ? (W + ' × ' + H + ' px') : 'Sem documento';
+    $('stLayer').textContent = L ? ('Camada ativa: ' + L.name) : '';
+    document.querySelectorAll('[data-align]').forEach(b => { b.disabled = !L; });
+    ['inv', 'gray', 'adjApply', 'adjCancel'].forEach(id => { $(id).disabled = !L; });
+    $('adjVal').disabled = !L; $('adjOp').disabled = !L;
+    markDirty();
+  }
+
+  // ---------- eventos da interface ----------
+  $('openBtn').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', e => { importFiles(Array.from(e.target.files)); e.target.value = ''; });
+  $('newBtn').addEventListener('click', newDoc);
+  $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
+  $('zIn').addEventListener('click', () => centerZoom(zoom * 1.25));
+  $('zOut').addEventListener('click', () => centerZoom(zoom / 1.25));
+  $('zFit').addEventListener('click', fit);
+  $('z100').addEventListener('click', () => centerZoom(1));
+  $('expBtn').addEventListener('click', exportImage);
+  document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+  $('addL').addEventListener('click', addLayer);
+  $('dupL').addEventListener('click', dupLayer);
+  $('mergeL').addEventListener('click', mergeDown);
+  $('delL').addEventListener('click', delLayer);
+
+  $('opac').addEventListener('input', e => {
+    const L = active(); if (!L) return;
+    if (!sliderPushed) { pushStruct(); sliderPushed = true; }
+    const cur = findL(L.id); cur.opacity = Number(e.target.value) / 100;
+    $('opacV').textContent = e.target.value + '%';
+    markDirty();
+  });
+  $('opac').addEventListener('change', () => { sliderPushed = false; updateUI(); });
+  $('blend').addEventListener('change', e => {
+    const L = active(); if (!L) return;
+    pushStruct(); findL(L.id).blend = e.target.value; markDirty(); updateUI();
+  });
+  $('mAdd').addEventListener('click', addMask);
+  $('mApply').addEventListener('click', applyMask);
+  $('mDel').addEventListener('click', delMask);
+  $('tgLayer').addEventListener('click', () => { paintTarget = 'layer'; updateUI(); });
+  $('tgMask').addEventListener('click', () => { if (active() && active().mask) { paintTarget = 'mask'; updateUI(); } });
+
+  $('bsize').addEventListener('input', e => { $('bsizeV').textContent = e.target.value + ' px'; });
+  $('bop').addEventListener('input', e => { $('bopV').textContent = e.target.value + '%'; });
+
+  $('selAll').addEventListener('click', () => { if (!W) return; if (live) liveCommit(); sel = { x: 0, y: 0, w: W, h: H }; updateUI(); });
+  $('selNone').addEventListener('click', () => { sel = null; updateUI(); });
+  $('selCopy').addEventListener('click', selToLayer);
+  $('selDel').addEventListener('click', clearSel);
+  $('selFill').addEventListener('click', fillSel);
+  document.querySelectorAll('[data-align]').forEach(b => b.addEventListener('click', () => align(b.dataset.align)));
+
+  $('adjOp').addEventListener('change', () => { if (live) liveCancel(); syncAdjControls(); updateUI(); });
+  $('adjVal').addEventListener('input', e => {
+    $('adjValV').textContent = e.target.value;
+    livePreview();
+  });
+  $('adjApply').addEventListener('click', () => { if (live) liveCommit(); else toast('Mova o controle para ver a prévia.'); syncAdjControls(); });
+  $('adjCancel').addEventListener('click', () => { if (live) liveCancel(); syncAdjControls(); updateUI(); });
+  $('inv').addEventListener('click', () => instant('inverter'));
+  $('gray').addEventListener('click', () => instant('cinza'));
+
+  $('themeBtn') && $('themeBtn').addEventListener('click', markDirty);
+
+  // arrastar e soltar, colar
+  stage.addEventListener('dragenter', e => { e.preventDefault(); stage.classList.add('over'); });
+  stage.addEventListener('dragover', e => { e.preventDefault(); });
+  stage.addEventListener('dragleave', e => { if (!stage.contains(e.relatedTarget)) stage.classList.remove('over'); });
+  stage.addEventListener('drop', e => {
+    e.preventDefault(); stage.classList.remove('over');
+    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (files.length) importFiles(files);
+  });
+  document.addEventListener('paste', e => {
+    const files = [];
+    for (const it of (e.clipboardData ? e.clipboardData.items : [])) {
+      if (it.type && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) files.push(f); }
+    }
+    if (files.length) { e.preventDefault(); importFiles(files); }
+  });
+
+  // teclado
+  document.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (/INPUT|SELECT|TEXTAREA/.test(tag) && e.key !== 'Escape') return;
+    if (e.code === 'Space' && !e.repeat) { spaceDown = true; updateCursor(); if (!/BUTTON/.test(tag)) e.preventDefault(); return; }
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && k === 'a') { e.preventDefault(); if (W) { sel = { x: 0, y: 0, w: W, h: H }; updateUI(); } return; }
+    if (mod && k === 'c') { if (sel && active()) { e.preventDefault(); selToLayer(); } return; }
+    if (mod && k === 'j') { e.preventDefault(); dupLayer(); return; }
+    if (mod && k === 'e') { e.preventDefault(); mergeDown(); return; }
+    if (mod) return;
+    if (k === 'escape') { if (live) liveCancel(); sel = null; updateUI(); return; }
+    if (k === 'delete' || k === 'backspace') { e.preventDefault(); clearSel(); updateUI(); return; }
+    const map = { v: 'move', m: 'select', b: 'brush', e: 'eraser', h: 'hand' };
+    if (map[k]) { setTool(map[k]); return; }
+    if (e.key.startsWith('Arrow') && active()) {
+      e.preventDefault();
+      const st = e.shiftKey ? 10 : 1;
+      const dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0;
+      const dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+      pushStruct();
+      const L = findL(activeId); L.x += dx; L.y += dy;
+      markDirty(); updateUI();
+    }
+  });
+  document.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; updateCursor(); } });
+
+  // ---------- início ----------
+  if (window.ResizeObserver) new ResizeObserver(resizeView).observe(stage);
+  else window.addEventListener('resize', resizeView);
+  setDoc(0, 0);
+  resizeView();
+  syncAdjControls();
+  updateUI();
+  window.addEventListener('beforeunload', e => { if (undoS.length) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+</body>
+</html>

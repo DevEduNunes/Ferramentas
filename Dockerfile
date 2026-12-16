@@ -7,6 +7,7 @@ COPY dax /usr/share/nginx/html/dax
 COPY excel /usr/share/nginx/html/excel
 COPY excel-hub /usr/share/nginx/html/excel-hub
 COPY excel-conversor /usr/share/nginx/html/excel-conversor
+COPY editor-imagem /usr/share/nginx/html/editor-imagem
 COPY excel-remover-protecao /usr/share/nginx/html/excel-remover-protecao
 COPY fabric /usr/share/nginx/html/fabric
 COPY onibus /usr/share/nginx/html/onibus
