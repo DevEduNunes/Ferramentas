@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Remover proteção de aba do Excel</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #030305; color: #e8e8ee; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+  main { width: min(640px, 100%); }
+  h1 { font-size: 28px; margin: 0 0 8px; font-weight: 600; }
+  .sub { color: #9a9aab; margin: 0 0 24px; line-height: 1.5; }
+  .drop { border: 1px dashed #5b5b70; border-radius: 12px; padding: 48px 24px; text-align: center; cursor: pointer; color: #b8b8c8; transition: border-color .2s, background .2s; }
+  .drop:hover, .drop.on { border-color: #8a5bd8; background: rgba(138,91,216,.08); }
+  .opt { display: flex; gap: 10px; align-items: center; margin: 18px 0 0; color: #b8b8c8; font-size: 14px; }
+  #out { margin-top: 22px; min-height: 24px; }
+  #out p { line-height: 1.5; }
+  .warn { color: #f0a25c; }
+  .btn { display: inline-block; margin-top: 8px; padding: 12px 18px; border-radius: 8px; background: #8a5bd8; color: #fff; text-decoration: none; font-weight: 600; }
+  .aviso { margin-top: 28px; font-size: 13px; color: #7d7d90; line-height: 1.5; border-left: 3px solid #8a5bd8; padding-left: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Remover proteção de aba do Excel</h1>
+  <p class="sub">Remove a proteção "Proteger Planilha" (a senha da aba). O processamento acontece no seu navegador: o arquivo não é enviado a nenhum servidor.</p>
+
+  <div id="drop" class="drop">Arraste o arquivo .xlsx ou .xlsm para cá, ou clique para escolher</div>
+  <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+
+  <label class="opt"><input type="checkbox" id="wb"> Também remover a proteção da estrutura da pasta de trabalho (Proteger Pasta de Trabalho)</label>
+
+  <div id="out"></div>
+
+  <p class="aviso">Use apenas em arquivos seus ou para os quais você tem autorização para editar. A ferramenta não descobre nem recupera a senha: ela retira a proteção do arquivo. Não funciona em arquivos protegidos por senha de abertura (criptografados) nem em arquivos .xls antigos.</p>
+</main>
+
+<script>
+(function () {
+  const te = new TextEncoder();
+  const td = new TextDecoder('utf-8');
+
+  // ---------- CRC32 ----------
+  const CRC_TABLE = (function () {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // ---------- deflate (API nativa do navegador) ----------
+  async function inflateRaw(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function deflateRaw(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  // ---------- leitura do ZIP (.xlsx é um ZIP) ----------
+  function readZip(buf) {
+    const dv = new DataView(buf);
+    let eocd = -1;
+    const minPos = Math.max(0, buf.byteLength - 22 - 65557);
+    for (let i = buf.byteLength - 22; i >= minPos; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('Arquivo inválido: não é um .xlsx/.xlsm (ZIP não encontrado).');
+    const count = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    if (count === 0xFFFF || cdOffset === 0xFFFFFFFF) throw new Error('Formato ZIP64 não é suportado.');
+
+    const entries = [];
+    let p = cdOffset;
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Diretório do arquivo corrompido.');
+      const flags = dv.getUint16(p + 8, true);
+      const method = dv.getUint16(p + 10, true);
+      const crc = dv.getUint32(p + 16, true);
+      const csize = dv.getUint32(p + 20, true);
+      const usize = dv.getUint32(p + 24, true);
+      const nlen = dv.getUint16(p + 28, true);
+      const elen = dv.getUint16(p + 30, true);
+      const clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = td.decode(new Uint8Array(buf, p + 46, nlen));
+      if (flags & 1) throw new Error('Este arquivo está criptografado (senha de abertura). Esta ferramenta só remove a proteção de planilha.');
+      entries.push({ name, method, crc, csize, usize, lho });
+      p += 46 + nlen + elen + clen;
+    }
+    return entries;
+  }
+
+  function entryData(buf, e) {
+    const dv = new DataView(buf);
+    const nlen = dv.getUint16(e.lho + 26, true);
+    const elen = dv.getUint16(e.lho + 28, true);
+    return new Uint8Array(buf, e.lho + 30 + nlen + elen, e.csize);
+  }
+
+  async function entryBytes(buf, e) {
+    if (e.method !== 0 && e.method !== 8) throw new Error('Método de compressão não suportado: ' + e.method);
+    const raw = entryData(buf, e);
+    return e.method === 8 ? inflateRaw(raw) : raw;
+  }
+
+  function decodeXml(s) {
+    return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  }
+
+  // Nomes das abas (para exibir ao usuário); se falhar, usa o nome do arquivo XML.
+  async function sheetNames(buf, entries) {
+    const map = {};
+    const wbE = entries.find(x => x.name === 'xl/workbook.xml');
+    const relE = entries.find(x => x.name === 'xl/_rels/workbook.xml.rels');
+    if (!wbE || !relE) return map;
+    const wb = td.decode(await entryBytes(buf, wbE));
+    const rels = td.decode(await entryBytes(buf, relE));
+    const target = {};
+    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+      const id = (m[0].match(/\bId="([^"]+)"/) || [])[1];
+      let tgt = (m[0].match(/\bTarget="([^"]+)"/) || [])[1];
+      if (!id || !tgt) continue;
+      tgt = tgt.replace(/^\//, '');
+      if (!tgt.startsWith('xl/')) tgt = 'xl/' + tgt;
+      target[id] = tgt;
+    }
+    for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
+      const name = (m[0].match(/\bname="([^"]+)"/) || [])[1];
+      const rid = (m[0].match(/\br:id="([^"]+)"/) || [])[1];
+      if (name && rid && target[rid]) map[target[rid]] = decodeXml(name);
+    }
+    return map;
+  }
+
+  // ---------- escrita do ZIP ----------
+  function buildZip(parts) {
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const p of parts) {
+      const nameB = te.encode(p.name);
+
+      const lh = new Uint8Array(30 + nameB.length);
+      const v = new DataView(lh.buffer);
+      v.setUint32(0, 0x04034b50, true);
+      v.setUint16(4, 20, true);
+      v.setUint16(6, 0x0800, true);      // nomes em UTF-8
+      v.setUint16(8, p.method, true);
+      v.setUint16(10, 0, true);          // hora
+      v.setUint16(12, 0x21, true);       // data 01/01/1980
+      v.setUint32(14, p.crc, true);
+      v.setUint32(18, p.csize, true);
+      v.setUint32(22, p.usize, true);
+      v.setUint16(26, nameB.length, true);
+      v.setUint16(28, 0, true);
+      lh.set(nameB, 30);
+
+      const ch = new Uint8Array(46 + nameB.length);
+      const c = new DataView(ch.buffer);
+      c.setUint32(0, 0x02014b50, true);
+      c.setUint16(4, 20, true);
+      c.setUint16(6, 20, true);
+      c.setUint16(8, 0x0800, true);
+      c.setUint16(10, p.method, true);
+      c.setUint16(12, 0, true);
+      c.setUint16(14, 0x21, true);
+      c.setUint32(16, p.crc, true);
+      c.setUint32(20, p.csize, true);
+      c.setUint32(24, p.usize, true);
+      c.setUint16(28, nameB.length, true);
+      c.setUint32(42, offset, true);
+      ch.set(nameB, 46);
+
+      locals.push(lh, p.data);
+      centrals.push(ch);
+      offset += lh.length + p.data.length;
+    }
+    const cdSize = centrals.reduce((s, x) => s + x.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, parts.length, true);
+    ev.setUint16(10, parts.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob([...locals, ...centrals, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+
+  // ---------- remoção da proteção ----------
+  // Um elemento <sheetProtection .../> guarda apenas o hash da senha. Apagar o elemento
+  // inteiro remove a proteção sem precisar conhecer a senha.
+  function protectionRe(tag) {
+    return new RegExp('<(?:\\w+:)?' + tag + '\\b[^>]*?(?:\\/>|>[\\s\\S]*?<\\/(?:\\w+:)?' + tag + '>)', 'g');
+  }
+  const SHEET_RE = protectionRe('sheetProtection');
+  const WORKBOOK_RE = protectionRe('workbookProtection');
+
+  async function removeProtection(buf, opts) {
+    const workbook = !!(opts && opts.workbook);
+    const entries = readZip(buf);
+    const names = await sheetNames(buf, entries);
+    const report = { sheets: [], workbook: false };
+    const parts = [];
+
+    for (const e of entries) {
+      const isSheet = /^xl\/worksheets\/[^/]+\.xml$/i.test(e.name);
+      const isWb = workbook && e.name === 'xl/workbook.xml';
+      if (isSheet || isWb) {
+        const xml = td.decode(await entryBytes(buf, e));
+        const re = isSheet ? SHEET_RE : WORKBOOK_RE;
+        re.lastIndex = 0;
+        if (re.test(xml)) {
+          re.lastIndex = 0;
+          const newData = te.encode(xml.replace(re, ''));
+          const data = e.method === 8 ? await deflateRaw(newData) : newData;
+          parts.push({ name: e.name, method: e.method, data, crc: crc32(newData), usize: newData.length, csize: data.length });
+          if (isSheet) report.sheets.push(names[e.name] || e.name.split('/').pop());
+          else report.workbook = true;
+          continue;
+        }
+      }
+      // Demais partes são copiadas byte a byte, sem recompactar.
+      parts.push({ name: e.name, method: e.method, data: entryData(buf, e), crc: e.crc, usize: e.usize, csize: e.csize });
+    }
+
+    if (!report.sheets.length && !report.workbook) return { blob: null, report };
+    return { blob: buildZip(parts), report };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { removeProtection };
+  }
+
+  // ---------- interface ----------
+  if (typeof document === 'undefined') return;
+
+  const drop = document.getElementById('drop');
+  const input = document.getElementById('file');
+  const out = document.getElementById('out');
+  const wbBox = document.getElementById('wb');
+
+  function showMessage(text, isWarn) {
+    out.textContent = '';
+    const p = document.createElement('p');
+    if (isWarn) p.className = 'warn';
+    p.textContent = text;
+    out.appendChild(p);
+  }
+
+  async function handle(file) {
+    const m = file.name.match(/\.(xlsx|xlsm)$/i);
+    if (!m) { showMessage('Escolha um arquivo .xlsx ou .xlsm.', true); return; }
+    showMessage('Processando…');
+    try {
+      const buf = await file.arrayBuffer();
+      const { blob, report } = await removeProtection(buf, { workbook: wbBox.checked });
+      if (!blob) { showMessage('Nenhuma proteção de planilha foi encontrada neste arquivo.', true); return; }
+
+      const ext = m[1].toLowerCase();
+      const outName = file.name.slice(0, -ext.length - 1) + '_sem_protecao.' + ext;
+      const items = [];
+      if (report.sheets.length) items.push('planilhas: ' + report.sheets.join(', '));
+      if (report.workbook) items.push('estrutura da pasta de trabalho');
+
+      out.textContent = '';
+      const p = document.createElement('p');
+      p.textContent = 'Proteção removida de ' + items.join(' e ') + '.';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = outName;
+      a.className = 'btn';
+      a.textContent = 'Baixar ' + outName;
+      out.append(p, a);
+    } catch (err) {
+      showMessage('Erro: ' + err.message, true);
+    }
+  }
+
+  drop.addEventListener('click', () => input.click());
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handle(f); });
+  input.addEventListener('change', () => { if (input.files[0]) handle(input.files[0]); });
+})();
+</script>
+</body>
+</html>
