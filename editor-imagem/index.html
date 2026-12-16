@@ -1102,7 +1102,7 @@
       if (w < 2 || h < 2) sel = null;
       else selFromPath(null, { cx: (d.x0 + d.x1) / 2, cy: (d.y0 + d.y1) / 2, rx: w / 2, ry: h / 2 });
     }
-    else if (d.k === 'lasso') { if (d.pts.length > 2) selFromPath(d.pts); }
+    else if (d.k === 'lasso') { if (d.pts.length > 2) selFromPath(d.pts); if (!sel) toast('Nada selecionado: desenhe uma área com contorno fechado.'); }
     else if (d.k === 'crop') {
       const r = normRect(d.x0, d.y0, d.x1, d.y1);
       if (r.w >= 2 && r.h >= 2 && (r.w < W || r.h < H || r.x || r.y)) cropDoc(r);
@@ -1160,7 +1160,8 @@
     inp.style.color = $('bcolor').value;
     inp.value = '';
     inp.hidden = false;
-    inp.focus();
+    // o navegador move o foco depois do pointerdown; focar agora faria o blur fechar o campo
+    setTimeout(() => { if (!inp.hidden) inp.focus(); }, 0);
   }
   function commitText() {
     const inp = $('txt'), d = textDraft;
@@ -1432,7 +1433,7 @@
   function updateUI() {
     renderLayers();
     const L = active();
-    if (!L && paintTarget === 'mask') paintTarget = 'layer';
+    if (paintTarget === 'mask' && !(L && L.mask)) paintTarget = 'layer';
     const hasMask = !!(L && L.mask);
     $('opac').disabled = !L; $('blend').disabled = !L;
     if (L) {
