@@ -74,7 +74,7 @@
 </head>
 <body>
 <div class="wrap">
-<header class="topbar"><a class="logo" href="../">Ferramentas<i>.</i></a><nav style="display:flex;gap:26px;flex-wrap:wrap"><a href="../pdf/">PDF</a><a href="../excel-hub/">Excel</a><a href="../dax/">DAX</a><a href="../sql/">SQL</a><a href="../powerquery/">Power Query</a><a href="../pyspark/">PySpark</a><a href="../fabric/">Fabric</a><a href="../curriculo/">Currículo</a><a href="../onibus/">Ônibus</a><a href="https://eduardonunes.dev">eduardonunes.dev ↗</a><button class="theme-btn" id="themeBtn" type="button">☀ Modo claro</button></nav></header>
+<header class="topbar"><a class="logo" href="../">Ferramentas<i>.</i></a><nav style="display:flex;gap:26px;flex-wrap:wrap"><a href="../pdf/">PDF</a><a href="../excel-hub/">Excel</a><a href="../dax/">DAX</a><a href="../sql/">SQL</a><a href="../powerquery/">Power Query</a><a href="../pyspark/">PySpark</a><a href="../fabric/">Fabric</a><a href="../curriculo/">Currículo</a><a href="../onibus/">Ônibus</a><a href="../editor-imagem/">Editor de imagem</a><a href="https://eduardonunes.dev">eduardonunes.dev ↗</a><button class="theme-btn" id="themeBtn" type="button">☀ Modo claro</button></nav></header>
 
 <div class="ed-title">
   <h1>Editor de <em>imagem</em></h1>
@@ -313,7 +313,8 @@
   let zoom = 1, panX = 0, panY = 0;
   let undoS = [], redoS = [];
   let live = null, drag = null, spaceDown = false, sliderPushed = false;
-  let textDraft = null, polyPts = null, cloneSrc = null;
+  let textDraft = null, polyPts = null, cloneSrc = null, hover = null;
+  const BRUSHY = ['brush', 'pencil', 'eraser', 'blur', 'sharpen', 'dodge', 'burn', 'sponge', 'smudge', 'clone'];
   let needComp = true, rafId = 0, ckKey = '', ckPat = null;
 
   // ---------- utilitários ----------
@@ -481,6 +482,14 @@
       vctx.stroke();
     }
     vctx.restore();
+    // contorno do tamanho da ponta do pincel, na posição do cursor
+    if (hover && !drag && BRUSHY.indexOf(tool) >= 0 && !spaceDown) {
+      const rad = Math.max(1, (tool === 'pencil' ? 0.5 : Number($('bsize').value) / 2) * zoom * dpr);
+      const hx = X + hover.x * zoom * dpr, hy = Y + hover.y * zoom * dpr;
+      vctx.lineWidth = 1 * dpr;
+      vctx.strokeStyle = '#000'; vctx.beginPath(); vctx.arc(hx, hy, rad, 0, Math.PI * 2); vctx.stroke();
+      vctx.strokeStyle = '#fff'; vctx.beginPath(); vctx.arc(hx, hy, Math.max(0.5, rad - dpr), 0, Math.PI * 2); vctx.stroke();
+    }
   }
   function resizeView() {
     const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -763,10 +772,9 @@
     }
     if (sel.m) { x.globalCompositeOperation = 'destination-in'; x.drawImage(sel.m, 0, 0); x.globalCompositeOperation = 'source-over'; }
     else {
-      const tmp = mk(W, H), tc = tmp.getContext('2d');
-      tc.drawImage(N.cv, 0, 0);
+      // seleção retangular: mantém só o conteúdo dentro da área selecionada
+      const tmp = clone(N.cv);
       x.clearRect(0, 0, W, H);
-      x.drawImage(tmp, 0, 0, W, H, 0, 0, W, H);
       x.save(); x.beginPath(); x.rect(sel.x, sel.y, sel.w, sel.h); x.clip(); x.drawImage(tmp, 0, 0); x.restore();
     }
     insertLayer(N, L);
@@ -1026,8 +1034,9 @@
     } else if (tool === 'move') {
       const L = active(); if (!L) { toast('Selecione uma camada.'); return; }
       if (live) liveCommit();
+      const savedRedo = redoS;
       pushStruct();
-      drag = { k: 'move', L, sx: p.x, sy: p.y, ox: L.x, oy: L.y, moved: false };
+      drag = { k: 'move', L, sx: p.x, sy: p.y, ox: L.x, oy: L.y, moved: false, savedRedo };
     } else {
       // pincéis, borracha, lápis, efeitos, dedo e carimbo
       const paintTools = ['brush', 'pencil', 'eraser', 'blur', 'sharpen', 'dodge', 'burn', 'sponge', 'smudge', 'clone'];
@@ -1051,6 +1060,8 @@
     if (W) {
       const p = toDoc(e);
       $('stPos').textContent = 'Cursor: ' + Math.floor(p.x) + ', ' + Math.floor(p.y) + ' px';
+      hover = p;
+      if (BRUSHY.indexOf(tool) >= 0) schedule();
     }
     if (polyPts && W) markDirty();
     if (!drag) return;
@@ -1084,7 +1095,7 @@
     if (!drag) return;
     const d = drag;
     drag = null;
-    if (d.k === 'move' && !d.moved) undoS.pop();
+    if (d.k === 'move' && !d.moved) { undoS.pop(); redoS = d.savedRedo; }
     if (d.k === 'sel') { if (sel && (sel.w < 1 || sel.h < 1)) sel = null; }
     else if (d.k === 'esel') {
       const w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
@@ -1107,6 +1118,7 @@
   }
   view.addEventListener('pointerup', endDrag);
   view.addEventListener('pointercancel', endDrag);
+  view.addEventListener('pointerleave', () => { hover = null; markDirty(); });
 
   // ---------- gradiente ----------
   function applyGrad(d) {
@@ -1209,7 +1221,7 @@
     const c = L.mask.getContext('2d');
     c.clearRect(0, 0, W, H);
     c.fillStyle = '#fff';
-    if (sel.m) c.drawImage(sel.m, 0, 0);
+    if (sel.m) c.drawImage(sel.m, -L.x, -L.y);
     else c.fillRect(sel.x - L.x, sel.y - L.y, sel.w, sel.h);
     markDirty(); updateUI();
   }
@@ -1507,7 +1519,7 @@
   $('tgLayer').addEventListener('click', () => { paintTarget = 'layer'; updateUI(); });
   $('tgMask').addEventListener('click', () => { if (active() && active().mask) { paintTarget = 'mask'; updateUI(); } });
 
-  $('bsize').addEventListener('input', e => { $('bsizeV').textContent = e.target.value + ' px'; });
+  $('bsize').addEventListener('input', e => { $('bsizeV').textContent = e.target.value + ' px'; markDirty(); });
   $('bop').addEventListener('input', e => { $('bopV').textContent = e.target.value + '%'; });
 
   $('tBold').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); });
@@ -1572,6 +1584,15 @@
     }
     if (k === 'enter' && polyPts) { e.preventDefault(); finishPoly(); return; }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); clearSel(); updateUI(); return; }
+    if (k === '[' || k === ']') {
+      // tamanho do pincel pelo teclado, como no Photoshop
+      const s = $('bsize'), cur = Number(s.value);
+      const step = Math.max(1, Math.round(cur * 0.1));
+      s.value = clamp(cur + (k === ']' ? step : -step), 1, 300);
+      $('bsizeV').textContent = s.value + ' px';
+      markDirty();
+      return;
+    }
     if (KEYMAP[k]) { setTool(KEYMAP[k]); return; }
     if (e.key.startsWith('Arrow') && active()) {
       e.preventDefault();
